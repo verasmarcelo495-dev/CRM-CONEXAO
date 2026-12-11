@@ -869,7 +869,6 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
   <div class="modal">
     <h3 id="modal-backoffice-titulo"><i class="ti ti-truck-delivery"></i> Novo pedido</h3>
     <input type="hidden" id="bo-id"/>
-    <input type="hidden" id="bo-status"/>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Razão social *</label><input type="text" id="bo-razao" placeholder="Ex: Silva Ltda"/></div>
       <div class="form-group"><label class="form-label">CNPJ</label><input type="text" id="bo-cnpj" placeholder="00.000.000/0000-00" maxlength="18"/></div>
@@ -878,7 +877,10 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
       <div class="form-group"><label class="form-label">Responsável</label><input type="text" id="bo-responsavel" placeholder="Nome do contato"/></div>
       <div class="form-group"><label class="form-label">Telefone / WhatsApp</label><input type="tel" id="bo-telefone" placeholder="Ex: 61999990000"/></div>
     </div>
-    <div class="form-group"><label class="form-label">Nº do pedido/protocolo TIM</label><input type="text" id="bo-protocolo" placeholder="Ex: 123456789"/></div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label" for="bo-protocolo">Nº do pedido/protocolo TIM</label><input type="text" id="bo-protocolo" placeholder="Ex: 123456789"/></div>
+      <div class="form-group"><label class="form-label" for="bo-status">Fila</label><select id="bo-status"></select></div>
+    </div>
     <div id="bo-checklist-wrap" style="display:none;margin-bottom:.75rem;"><button class="btn-sm" type="button" onclick="abrirChecklistBackoffice(document.getElementById('bo-id').value)"><i class="ti ti-checklist"></i> Ver checklist do consultor</button></div>
     <div class="prop-section">Produtos</div>
     <div id="bo-produtos-lista"></div>
@@ -2838,7 +2840,12 @@ function abrirModalBackoffice(docId,readOnly){
 
   const p=docId?backofficeLista.find(function(x){return x._docId===docId;}):null;
   document.getElementById('bo-id').value=docId||'';
-  document.getElementById('bo-status').value=(p&&p.status)||ETAPAS_BACKOFFICE[0].id;
+  const selFila=document.getElementById('bo-status');
+  const opcoesFila=ETAPAS_BACKOFFICE.slice();
+  if(p&&p.status==='cancelado')opcoesFila.push(ETAPA_CANCELADO_BACKOFFICE);
+  if(p&&p.status==='ativo')opcoesFila.push(ETAPA_ATIVO_BACKOFFICE);
+  selFila.innerHTML=opcoesFila.map(function(e){return '<option value="'+e.id+'">'+e.nome+'</option>';}).join('');
+  selFila.value=(p&&p.status)||ETAPAS_BACKOFFICE[0].id;
   document.getElementById('bo-razao').value=p?p.razao||'':'';
   document.getElementById('bo-cnpj').value=p?p.cnpj||'':'';
   document.getElementById('bo-responsavel').value=p?p.responsavel||'':'';
@@ -2853,6 +2860,7 @@ function abrirModalBackoffice(docId,readOnly){
   renderProdutosBackoffice();
 
   campos.forEach(function(id){document.getElementById(id).disabled=isReadOnly;});
+  selFila.disabled=isReadOnly||!!(p&&p.status==='ativo');
   if(footer)footer.style.display=isReadOnly?'none':'';
   titulo.innerHTML=isReadOnly?'<i class="ti ti-eye"></i> Detalhes do pedido':(docId?'<i class="ti ti-edit"></i> Editar pedido':'<i class="ti ti-truck-delivery"></i> Novo pedido');
   renderHistoricoBackoffice(p);
@@ -2882,6 +2890,13 @@ async function salvarBackoffice(){
     produtos,
     atualizadoEm:Date.now()
   };
+  // Troca de fila pelo próprio formulário (ativar e cancelar têm fluxo próprio, com data e motivo).
+  const novaFila=document.getElementById('bo-status').value;
+  if(existente&&novaFila&&novaFila!==existente.status&&existente.status!=='ativo'&&novaFila!=='ativo'&&novaFila!=='cancelado'){
+    dados.status=novaFila;
+    dados.etapaDesde=Date.now();
+    dados.historico=novoHistoricoBackoffice(docId,'Moveu de "'+nomeEtapaBackoffice(existente.status)+'" para "'+nomeEtapaBackoffice(novaFila)+'" (pela edição do pedido)');
+  }
   try{
     if(docId){await db.collection('backoffice').doc(docId).update(dados);}
     else{
