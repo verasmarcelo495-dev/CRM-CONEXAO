@@ -82,7 +82,7 @@ function carregarCard_(origem, idToken) {
   // Se as regras do Firestore não deixarem este usuário ler o card, o acesso é negado aqui também.
   var doc = firestoreGet_(colecao + '/' + m[2], idToken);
   var cnpj = String((campo_(doc, 'cnpj') || {}).stringValue || '').replace(/\D/g, '');
-  if (cnpj.length !== 14) throw erro_('sem-cnpj', 'O card precisa ter o CNPJ do cliente.');
+  if (cnpj.length !== 14 && cnpj.length !== 11) throw erro_('sem-cnpj', 'O card precisa ter o CNPJ ou CPF do cliente.');
   return {
     cnpj: cnpj,
     razao: String((campo_(doc, 'razao') || {}).stringValue || ''),
@@ -114,7 +114,10 @@ function raiz_() {
 function pastaCliente_(card, criar) {
   var raiz = raiz_();
   var it = raiz.searchFolders("title contains '" + card.cnpj + "' and trashed = false");
-  if (it.hasNext()) return it.next();
+  while (it.hasNext()) {
+    var pasta = it.next();
+    if (pasta.getName().split(' ')[0] === card.cnpj) return pasta;
+  }
   if (!criar) return null;
   var nome = card.cnpj + ' - ' + String(card.razao).replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 80);
   return raiz.createFolder(nome);

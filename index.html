@@ -815,8 +815,8 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
     <h3 id="modal-titulo"><i class="ti ti-file-plus"></i> Nova proposta</h3>
     <input type="hidden" id="p-id"/>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label">Razão social *</label><input type="text" id="p-razao" placeholder="Ex: Silva Ltda"/><div class="campo-err" id="err-p-razao"></div></div>
-      <div class="form-group"><label class="form-label">CNPJ *</label><input type="text" id="p-cnpj" placeholder="00.000.000/0000-00" maxlength="18"/><div class="campo-err" id="err-p-cnpj"></div><div class="aviso-dup" id="p-cnpj-dup"></div></div>
+      <div class="form-group"><label class="form-label">Razão social / Nome *</label><input type="text" id="p-razao" placeholder="Ex: Silva Ltda"/><div class="campo-err" id="err-p-razao"></div></div>
+      <div class="form-group"><label class="form-label">CNPJ ou CPF *</label><input type="text" id="p-cnpj" placeholder="CNPJ ou CPF" maxlength="18"/><div class="campo-err" id="err-p-cnpj"></div><div class="aviso-dup" id="p-cnpj-dup"></div></div>
     </div>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Responsável</label><input type="text" id="p-responsavel" placeholder="Nome do contato"/></div>
@@ -870,8 +870,8 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
     <h3 id="modal-backoffice-titulo"><i class="ti ti-truck-delivery"></i> Novo pedido</h3>
     <input type="hidden" id="bo-id"/>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label">Razão social *</label><input type="text" id="bo-razao" placeholder="Ex: Silva Ltda"/></div>
-      <div class="form-group"><label class="form-label">CNPJ</label><input type="text" id="bo-cnpj" placeholder="00.000.000/0000-00" maxlength="18"/></div>
+      <div class="form-group"><label class="form-label">Razão social / Nome *</label><input type="text" id="bo-razao" placeholder="Ex: Silva Ltda"/></div>
+      <div class="form-group"><label class="form-label">CNPJ ou CPF</label><input type="text" id="bo-cnpj" placeholder="CNPJ ou CPF" maxlength="18"/></div>
     </div>
     <div class="grid-3">
       <div class="form-group"><label class="form-label" for="bo-responsavel">Responsável (contato)</label><input type="text" id="bo-responsavel" placeholder="Nome do contato"/></div>
@@ -1014,7 +1014,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
     <h3 id="ren-modal-titulo"><i class="ti ti-refresh"></i> Novo cliente de renovação</h3>
     <input type="hidden" id="ren-id"/>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label">CNPJ</label><input type="text" id="ren-cnpj" placeholder="00.000.000/0000-00" maxlength="18"/></div>
+      <div class="form-group"><label class="form-label">CNPJ ou CPF</label><input type="text" id="ren-cnpj" placeholder="CNPJ ou CPF" maxlength="18"/></div>
       <div class="form-group"><label class="form-label">Razão social *</label><input type="text" id="ren-razao" placeholder="Preenchido automaticamente"/></div>
     </div>
     <div class="grid-2">
@@ -1075,7 +1075,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
         <div class="form-group"><label class="form-label">Razão social</label><input type="text" id="ck-razao"/></div>
       </div>
       <div class="grid-2">
-        <div class="form-group"><label class="form-label">CNPJ</label><input type="text" id="ck-cnpj" maxlength="18"/></div>
+        <div class="form-group"><label class="form-label">CNPJ ou CPF</label><input type="text" id="ck-cnpj" placeholder="CNPJ ou CPF" maxlength="18"/></div>
         <div class="form-group"><label class="form-label">Tipo do pedido</label>
           <select id="ck-tipo"><option value="NOVO">Novo</option><option value="PORTABILIDADE">Portabilidade</option><option value="RENOVAÇÃO">Renovação</option></select>
         </div>
@@ -1480,6 +1480,14 @@ function showNotif(msg,warn){const a=document.getElementById('notif-area');a.inn
 function setSyncStatus(s){const el=document.getElementById('sync-status');if(s==='ok'){el.className='sync-badge';el.innerHTML='<i class="ti ti-cloud-check"></i> Sincronizado';}else if(s==='erro'){el.className='sync-badge erro';el.innerHTML='<i class="ti ti-cloud-off"></i> Sem conexão';}else{el.className='sync-badge carregando';el.innerHTML='<i class="ti ti-loader"></i> Sincronizando...';}}
 function fmtMoeda(v){return'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function fmtCNPJ(v){v=v.replace(/\D/g,'').slice(0,14);if(v.length>12)v=v.slice(0,2)+'.'+v.slice(2,5)+'.'+v.slice(5,8)+'/'+v.slice(8,12)+'-'+v.slice(12);else if(v.length>8)v=v.slice(0,2)+'.'+v.slice(2,5)+'.'+v.slice(5,8)+'/'+v.slice(8);else if(v.length>5)v=v.slice(0,2)+'.'+v.slice(2,5)+'.'+v.slice(5);else if(v.length>2)v=v.slice(0,2)+'.'+v.slice(2);return v;}
+// Fibra também vende para pessoa física: o mesmo campo aceita CPF (até 11 dígitos) ou CNPJ.
+function fmtDoc(v){const d=String(v||'').replace(/\D/g,'');return d.length<=11?fmtCPF(d):fmtCNPJ(d);}
+function validarCPF(raw){
+  if(!/^\d{11}$/.test(raw)||/^(\d)\1{10}$/.test(raw))return false;
+  const dv=function(n){let soma=0;for(let i=0;i<n;i++)soma+=parseInt(raw[i],10)*(n+1-i);const r=(soma*10)%11;return r===10?0:r;};
+  return dv(9)===parseInt(raw[9],10)&&dv(10)===parseInt(raw[10],10);
+}
+function validarDoc(raw){return validarCPF(raw)||validarCNPJ(raw);}
 function fmtTel(t){const d=t.replace(/\D/g,'');if(d.length===11)return`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;if(d.length===10)return`(${d.slice(0,2)}) ${d.slice(2,6)}-${d.slice(6)}`;return t;}
 function cleanTel(t){return t.replace(/\D/g,'');}
 
@@ -2659,12 +2667,12 @@ function lerCamposPedido(){
     consultorSistema:v('bo-consultor-sistema'),supervisor:v('bo-supervisor'),bko:v('bo-bko'),sede:v('bo-sede')};
 }
 
-function novaLinhaPedido(base){return Object.assign({id:Date.now()+Math.random(),nome:'',pacote:'',tipoVenda:'',tipoPedido:'',quantidade:'',qtdPortabilidade:'',qtdRenegociacao:'',valor:'',fastChip:'',aparelhos:'',agendamento:'',com:{}},base||{});}
-function linhaTemDados(l){return ['nome','pacote','tipoVenda','tipoPedido','quantidade','qtdPortabilidade','qtdRenegociacao','valor','fastChip','aparelhos','agendamento'].some(function(k){return String(l[k]==null?'':l[k]).trim()!=='';});}
+function novaLinhaPedido(base){return Object.assign({id:Date.now()+Math.random(),nome:'',numeros:'',pacote:'',tipoVenda:'',tipoPedido:'',quantidade:'',qtdPortabilidade:'',qtdRenegociacao:'',valor:'',fastChip:'',aparelhos:'',agendamento:'',com:{}},base||{});}
+function linhaTemDados(l){return ['nome','numeros','pacote','tipoVenda','tipoPedido','quantidade','qtdPortabilidade','qtdRenegociacao','valor','fastChip','aparelhos','agendamento'].some(function(k){return String(l[k]==null?'':l[k]).trim()!=='';});}
 // O que vai para o banco (sem o id de tela e sem a comissão, que é gravada à parte).
 function linhaParaSalvar(l){
   const q=function(v){return String(v==null?'':v).trim()===''?'':numQtd(v);};
-  const o={nome:String(l.nome||'').trim(),pacote:String(l.pacote||'').trim(),tipoVenda:l.tipoVenda||'',tipoPedido:l.tipoPedido||'',
+  const o={nome:String(l.nome||'').trim(),numeros:String(l.numeros||'').trim(),pacote:String(l.pacote||'').trim(),tipoVenda:l.tipoVenda||'',tipoPedido:l.tipoPedido||'',
     quantidade:q(l.quantidade),qtdPortabilidade:q(l.qtdPortabilidade),qtdRenegociacao:q(l.qtdRenegociacao),valor:l.valor===''?'':valorNum(l.valor),
     fastChip:q(l.fastChip),aparelhos:String(l.aparelhos||'').trim(),agendamento:l.agendamento||''};
   if(l.idPedido)o.idPedido=l.idPedido;
@@ -3101,7 +3109,8 @@ function updateProdutoBackoffice(id,campo,valor){
 window.updateProdutoBackoffice=updateProdutoBackoffice;
 
 function textoCalculado(l){
-  return (l.idPedido||'ID gerado ao salvar')+' · Faturável: '+qtdFaturavel(l)+' · Receita contratada: '+fmtMoeda(receitaLinha(l));
+  const informados=extrairTelefones(String(l.numeros||'').replace(/\n/g,',')).length;
+  return (l.idPedido||'ID gerado ao salvar')+(informados?' · Números: '+informados:'')+' · Faturável: '+qtdFaturavel(l)+' · Receita contratada: '+fmtMoeda(receitaLinha(l));
 }
 function atualizarTotaisProdutos(){
   let totalGeral=0;
@@ -3135,6 +3144,7 @@ function renderProdutosBackoffice(){
       +caixa('Valor do plano (R$)','<input type="text" aria-label="Valor do plano" value="'+valorParaInput(p.valor)+'" placeholder="Ex: 39,99"'+at('valor')+'/>')
       +num('fastChip','Fast Chip (qtd.)')+data('agendamento','Agendamento port/inst')+'</div>'
       +txt('aparelhos','Aparelhos','Preencha se o cliente contratou com aparelho')
+      +'<div style="margin-top:6px;">'+caixa('Números das linhas','<textarea aria-label="Números das linhas" rows="3" placeholder="Um número por linha, ou separados por vírgula"'+at('numeros')+'>'+escHtml(p.numeros||'')+'</textarea>')+'</div>'
       +'<div id="bo-prod-total-'+p.id+'" style="font-size:12px;color:var(--ink-2);margin-top:6px;text-align:right;">'+textoCalculado(p)+'</div>';
     // Comissão: preenchida à mão, só o master vê (o CRM não calcula).
     if(currentUser==='master'){
@@ -3202,7 +3212,7 @@ function abrirModalBackoffice(docId,readOnly){
   const isReadOnly=!!readOnly;
   _boProdutosReadOnly=isReadOnly;
   const comCard=(p&&COMISSOES[p._docId])||{};
-  _produtosBackoffice=(p&&p.produtos&&p.produtos.length)?p.produtos.map(function(x){return novaLinhaPedido(Object.assign({},x,{valor:x.valor===''||x.valor==null?'':valorNum(x.valor),com:Object.assign({},comCard[x.idPedido])}));}):[novaLinhaPedido()];
+  _produtosBackoffice=(p&&p.produtos&&p.produtos.length)?p.produtos.map(function(x,i){const doContrato=(p.contratoDados&&p.contratoDados.acessosPorProduto&&p.contratoDados.acessosPorProduto[i])||'';return novaLinhaPedido(Object.assign({},x,{numeros:x.numeros===undefined?doContrato:x.numeros,valor:x.valor===''||x.valor==null?'':valorNum(x.valor),com:Object.assign({},comCard[x.idPedido])}));}):[novaLinhaPedido()];
   renderProdutosBackoffice();
 
   campos.forEach(function(id){document.getElementById(id).disabled=isReadOnly;});
@@ -3370,12 +3380,12 @@ function abrirModalGerarContrato(docId){
   const p=backofficeLista.find(function(x){return x._docId===docId;});
   if(!p)return;
   document.getElementById('gc-doc-id').value=docId;
-  document.getElementById('gc-info-cliente').innerHTML='<b>'+(p.razao||'—')+'</b><br>CNPJ: '+(p.cnpj||'—')+' &nbsp;·&nbsp; Telefone: '+(p.telefone||'—');
+  document.getElementById('gc-info-cliente').innerHTML='<b>'+(p.razao||'—')+'</b><br>CNPJ/CPF: '+(p.cnpj||'—')+' &nbsp;·&nbsp; Telefone: '+(p.telefone||'—');
   const cd=p.contratoDados||null;
   const produtos=(p.produtos&&p.produtos.length)?p.produtos:[{nome:'',quantidade:''}];
   document.getElementById('gc-acessos-lista').innerHTML=produtos.map(function(pr,i){
     const qtd=qtdFaturavel(pr);
-    const numerosSalvos=(cd&&cd.acessosPorProduto&&cd.acessosPorProduto[i])||'';
+    const numerosSalvos=pr.numeros!==undefined?pr.numeros:((cd&&cd.acessosPorProduto&&cd.acessosPorProduto[i])||'');
     return '<div style="margin-bottom:8px;">'
       +'<div style="font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:2px;">'+(pr.nome||'(plano não informado)')+(qtd?' — '+qtd+' linha'+(qtd==1?'':'s'):'')+'</div>'
       +'<textarea data-produto-idx="'+i+'" placeholder="Um número por linha, ou separados por vírgula" style="min-height:50px;">'+numerosSalvos+'</textarea>'
@@ -3439,7 +3449,12 @@ function salvarContratoDados(docId,p){
     obs:document.getElementById('gc-obs').value.trim()
   };
   p.contratoDados=contratoDados;
-  db.collection('backoffice').doc(docId).update({contratoDados:contratoDados,atualizadoEm:Date.now()})
+  const dados={contratoDados:contratoDados,atualizadoEm:Date.now()};
+  if(p.produtos&&p.produtos.length){
+    dados.produtos=p.produtos.map(function(pr,i){return acessosPorProduto[i]===undefined?pr:Object.assign({},pr,{numeros:acessosPorProduto[i].trim()});});
+    p.produtos=dados.produtos;
+  }
+  db.collection('backoffice').doc(docId).update(dados)
     .catch(function(e){showNotif('Erro ao salvar dados do contrato: '+e.message,true);});
   return contratoDados;
 }
@@ -4555,7 +4570,7 @@ function validarMotivoPerda(motivoId,detId){
 let _cnpjDupAceito=false;
 function acharDuplicadoCNPJ(cnpj,ignorarId){
   const d=String(cnpj||'').replace(/\D/g,'');
-  if(d.length!==14)return null;
+  if(d.length!==14&&d.length!==11)return null;
   return propostas.find(function(x){return x._docId!==ignorarId&&String(x.cnpj||'').replace(/\D/g,'')===d;})||null;
 }
 function verificarCnpjDuplicado(){
@@ -4564,7 +4579,7 @@ function verificarCnpjDuplicado(){
   const ex=acharDuplicadoCNPJ(document.getElementById('p-cnpj').value,docId);
   if(!ex||_cnpjDupAceito){box.style.display='none';box.innerHTML='';return ex;}
   const u=USERS[ex.consultor];
-  box.innerHTML='Já existe proposta para este CNPJ: <strong>'+escHtml(ex.razao||'')+'</strong> · '+escHtml(infoEtapa(ex.etapa).nome)+' · '+escHtml(u?u.nome:(ex.consultor||'sem consultor'))+' · '+(ex.criadoEm?new Date(ex.criadoEm).toLocaleDateString('pt-BR'):'—')
+  box.innerHTML='Já existe proposta para este CNPJ/CPF: <strong>'+escHtml(ex.razao||'')+'</strong> · '+escHtml(infoEtapa(ex.etapa).nome)+' · '+escHtml(u?u.nome:(ex.consultor||'sem consultor'))+' · '+(ex.criadoEm?new Date(ex.criadoEm).toLocaleDateString('pt-BR'):'—')
     +'<br><button class="btn-sm btn-azul" type="button" onclick="abrirPropostaExistente(\''+ex._docId+'\')">Abrir proposta existente</button><button class="btn-sm" type="button" onclick="aceitarCnpjDuplicado()">Criar mesmo assim</button>';
   box.style.display='block';
   return ex;
@@ -4606,7 +4621,7 @@ async function salvarProposta(){
   const tel=camposTelefone(document.getElementById('p-telefone').value);
 
   let ok=errCampo('p-razao',razao?'':'Informe a razão social.');
-  ok=errCampo('p-cnpj',!cnpjDig?'Informe o CNPJ.':(validarCNPJ(cnpjDig)?'':'CNPJ inválido. Confira os números.'))&&ok;
+  ok=errCampo('p-cnpj',!cnpjDig?'Informe o CNPJ ou CPF.':(validarDoc(cnpjDig)?'':'CNPJ/CPF inválido. Confira os números.'))&&ok;
   ok=errCampo('p-telefone',extrairTelefones(document.getElementById('p-telefone').value).length?'':'Informe um telefone válido com DDD.')&&ok;
   ok=errCampo('p-linhas',linhas>=1?'':'Informe a quantidade de linhas (mínimo 1).')&&ok;
   ok=errCampo('p-receita',isNaN(receita)?'Valor inválido. Use só números, ex.: 1.155,00.':(receita>0?'':'Informe a receita mensal (maior que zero).'))&&ok;
@@ -4802,8 +4817,8 @@ function montarAnexos(elId,ctx){
   _anexosCtx[elId]=ctx;
   var titulo='<div class="prop-section" style="margin-top:0;">Documentos do cliente</div>';
   var cnpj=chaveCNPJ(ctx.cnpj);
-  if(cnpj.length!==14){
-    el.innerHTML=titulo+'<div class="empty">Preencha o CNPJ do cliente (botão Editar) para anexar documentos.</div>';return;
+  if(cnpj.length!==14&&cnpj.length!==11){
+    el.innerHTML=titulo+'<div class="empty">Preencha o CNPJ ou CPF do cliente (botão Editar) para anexar documentos.</div>';return;
   }
   var aceita=modoDrive()?'application/pdf,image/jpeg,image/png,image/webp,.docx,.xlsx,.zip,.rar,.7z':'application/pdf,image/jpeg,image/png,image/webp';
   var dica=modoDrive()?'PDF, imagem (JPG, PNG), Word, Excel ou ZIP, até 15 MB cada. Guardados no Google Drive.':'PDF ou imagem (JPG, PNG), até 4 MB cada. Fotos são reduzidas automaticamente.';
@@ -5290,7 +5305,7 @@ function ligarBuscaCNPJ(cnpjId,mapa){
   el.parentNode.appendChild(st);
   var ultimo='';
   el.addEventListener('input',async function(){
-    this.value=fmtCNPJ(this.value);
+    this.value=fmtDoc(this.value);
     var raw=this.value.replace(/\D/g,'');
     if(raw.length<14){st.style.display='none';ultimo='';return;}
     if(raw===ultimo)return;
@@ -5611,7 +5626,7 @@ function copiarChecklist(){
   const docId=document.getElementById('ck-doc-id').value;
   if(_checklistGateDocId===docId){
     if(!document.getElementById('ck-razao').value.trim()||!document.getElementById('ck-cnpj').value.trim()){
-      showNotif('Preencha ao menos razão social e CNPJ no checklist.',true);return;
+      showNotif('Preencha ao menos razão social e CNPJ ou CPF no checklist.',true);return;
     }
   }
   const tipo=document.getElementById('ck-tipo').value;
@@ -6462,7 +6477,7 @@ document.getElementById('gc-fast-chip').addEventListener('change',atualizarPrevi
   if(el)el.addEventListener('input',function(){this.value=fmtCPF(this.value);});
 });
 document.getElementById('ck-cnpj').addEventListener('input',function(){
-  this.value=fmtCNPJ(this.value);
+  this.value=fmtDoc(this.value);
 });
 // Listeners pipeline: busca e filtro
 const pipeBusca=document.getElementById('pipe-busca');
