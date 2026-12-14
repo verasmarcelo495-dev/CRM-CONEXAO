@@ -2635,7 +2635,11 @@ function preencherConsultorSistema(atual){
 }
 
 const CAMPOS_PEDIDO_FORM=['bo-cep','bo-p2b','bo-data-entrada','bo-data-input','bo-data-ativacao','bo-consultor-sistema','bo-supervisor','bo-bko','bo-sede'];
+// Controle interno: não aparece para o vendedor (quem não tem acesso ao Backoffice).
+const CAMPOS_INTERNOS=['bo-data-entrada','bo-data-input','bo-consultor-sistema','bo-supervisor','bo-bko'];
 function preencherCamposPedido(p){
+  const interno=podeMoverBackoffice();
+  CAMPOS_INTERNOS.forEach(function(id){document.getElementById(id).closest('.form-group').style.display=interno?'':'none';});
   const v=function(id,val){document.getElementById(id).value=val||'';};
   v('bo-cep',p?p.cep:'');
   v('bo-p2b',p?p.p2b:'');
@@ -2732,11 +2736,12 @@ function celulasPedido(p,pr,com,n){
   const moeda='R$ #,##0.00';
   const faturavel=qtdFaturavel(pr);
   const pagar=com.statusPagamento==='A PAGAR'&&!p.dataAtivacao?'':com.statusPagamento;
+  const interno=podeMoverBackoffice();
   return[
     t(pr.idPedido),t(p.p2b,'@'),t(nomeEtapaBackoffice(p.status)),
-    data(dataEntradaPedido(p)),data(p.dataInput),data(p.dataAtivacao),
+    interno?data(dataEntradaPedido(p)):null,interno?data(p.dataInput):null,data(p.dataAtivacao),
     t(p.razao),t(p.cnpj,'@'),t(p.cep,'@'),t(telPrincipal(p.telefone),'@'),t(p.responsavel),
-    t(nomeNaPlanilha(p.consultor)),t(p.consultorSistema),t(p.supervisor),t(p.bko),t(p.sede),
+    t(nomeNaPlanilha(p.consultor)),interno?t(p.consultorSistema):null,interno?t(p.supervisor):null,interno?t(p.bko):null,t(p.sede),
     t(pr.tipoVenda),t(pr.tipoPedido),t(pr.nome),t(pr.pacote),
     num(numQtd(pr.quantidade)),num(numQtd(pr.qtdPortabilidade)),num(numQtd(pr.qtdRenegociacao)),
     {t:'n',v:faturavel,f:'IF(U'+n+'>0,U'+n+',W'+n+')',z:'0'},
