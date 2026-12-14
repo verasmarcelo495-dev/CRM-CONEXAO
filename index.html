@@ -3112,10 +3112,14 @@ function textoCalculado(l){
   const informados=extrairTelefones(String(l.numeros||'').replace(/\n/g,',')).length;
   return (l.idPedido||'ID gerado ao salvar')+(informados?' · Números: '+informados:'')+' · Faturável: '+qtdFaturavel(l)+' · Receita contratada: '+fmtMoeda(receitaLinha(l));
 }
+// O nome do plano aparece em cima da caixa, para não misturar os números de planos diferentes.
+function rotuloNumeros(l){const n=String(l.nome||'').trim();return n?'Números das linhas do plano '+n:'Números das linhas deste plano';}
 function atualizarTotaisProdutos(){
   let totalGeral=0;
   _produtosBackoffice.forEach(function(p){
     totalGeral+=receitaLinha(p);
+    const rotulo=document.getElementById('bo-num-rotulo-'+p.id);
+    if(rotulo)rotulo.textContent=rotuloNumeros(p);
     const linhaEl=document.getElementById('bo-prod-total-'+p.id);
     if(linhaEl)linhaEl.textContent=textoCalculado(p);
   });
@@ -3144,7 +3148,7 @@ function renderProdutosBackoffice(){
       +caixa('Valor do plano (R$)','<input type="text" aria-label="Valor do plano" value="'+valorParaInput(p.valor)+'" placeholder="Ex: 39,99"'+at('valor')+'/>')
       +num('fastChip','Fast Chip (qtd.)')+data('agendamento','Agendamento port/inst')+'</div>'
       +txt('aparelhos','Aparelhos','Preencha se o cliente contratou com aparelho')
-      +'<div style="margin-top:6px;">'+caixa('Números das linhas','<textarea aria-label="Números das linhas" rows="3" placeholder="Um número por linha, ou separados por vírgula"'+at('numeros')+'>'+escHtml(p.numeros||'')+'</textarea>')+'</div>'
+      +'<div style="margin-top:6px;"><div><label class="form-label" id="bo-num-rotulo-'+p.id+'">'+escHtml(rotuloNumeros(p))+'</label>'+('<textarea aria-label="Números das linhas" rows="3" placeholder="Um número por linha, ou separados por vírgula"'+at('numeros')+'>'+escHtml(p.numeros||'')+'</textarea>')+'</div></div>'
       +'<div id="bo-prod-total-'+p.id+'" style="font-size:12px;color:var(--ink-2);margin-top:6px;text-align:right;">'+textoCalculado(p)+'</div>';
     // Comissão: preenchida à mão, só o master vê (o CRM não calcula).
     if(currentUser==='master'){
