@@ -74,7 +74,7 @@
 *{box-sizing:border-box;margin:0;padding:0;}
 body{font-family:var(--font);background:var(--bg);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased;}
 input,select,textarea,button{font-family:inherit;}
-input[type=text],input[type=number],input[type=date],input[type=password],input[type=tel],input[type=search],select,textarea{width:100%;height:40px;border-radius:var(--radius);border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;font-size:14px;outline:none;-webkit-appearance:none;appearance:none;}
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=password],input[type=tel],input[type=search],select,textarea{width:100%;height:40px;border-radius:var(--radius);border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;font-size:14px;outline:none;-webkit-appearance:none;appearance:none;}
 select{padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238190B0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;}
 input::placeholder,textarea::placeholder{color:var(--ink-3);}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-soft);}
@@ -630,7 +630,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
     <div id="view-backoffice" style="display:none;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px;">
         <input type="text" id="bo-busca" placeholder="Buscar por CNPJ ou razão social..." style="flex:1;min-width:200px;max-width:300px;"/>
-        <button class="btn" onclick="exportarTodosPedidosBackoffice()"><i class="ti ti-table-export"></i> Exportar todos os pedidos</button>
+        <button class="btn" onclick="abrirModalExportarPedidos()"><i class="ti ti-table-export"></i> Exportar planilha</button>
         <button class="btn btn-verde" id="bo-btn-novo" onclick="abrirModalBackoffice()"><i class="ti ti-plus"></i> Novo pedido</button>
       </div>
       <div class="kanban-wrapper-dark" style="grid-template-columns:repeat(5,1fr);" id="backoffice-row1"></div>
@@ -733,6 +733,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
         </div>
       </div>
       <div id="lista-usuarios"></div>
+      <div id="cfg-listas" style="margin-top:2rem;max-width:720px;"></div>
       <div style="margin-top:2rem;max-width:560px;" id="cfg-prefs">
         <div style="font-size:16px;font-weight:500;margin-bottom:2px;">Configurações</div>
         <div style="font-size:13px;color:var(--ink-3);margin-bottom:1rem;">Valem para todos os usuários.</div>
@@ -865,27 +866,42 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
 
 <!-- MODAL BACKOFFICE -->
 <div class="modal-bg" id="modal-backoffice">
-  <div class="modal">
+  <div class="modal" style="max-width:760px;">
     <h3 id="modal-backoffice-titulo"><i class="ti ti-truck-delivery"></i> Novo pedido</h3>
     <input type="hidden" id="bo-id"/>
     <div class="grid-2">
       <div class="form-group"><label class="form-label">Razão social *</label><input type="text" id="bo-razao" placeholder="Ex: Silva Ltda"/></div>
       <div class="form-group"><label class="form-label">CNPJ</label><input type="text" id="bo-cnpj" placeholder="00.000.000/0000-00" maxlength="18"/></div>
     </div>
-    <div class="grid-2">
-      <div class="form-group"><label class="form-label">Responsável</label><input type="text" id="bo-responsavel" placeholder="Nome do contato"/></div>
-      <div class="form-group"><label class="form-label">Telefone / WhatsApp</label><input type="tel" id="bo-telefone" placeholder="Ex: 61999990000"/></div>
+    <div class="grid-3">
+      <div class="form-group"><label class="form-label" for="bo-responsavel">Responsável (contato)</label><input type="text" id="bo-responsavel" placeholder="Nome do contato"/></div>
+      <div class="form-group"><label class="form-label" for="bo-telefone">Telefone / WhatsApp</label><input type="tel" id="bo-telefone" placeholder="Ex: 61999990000"/></div>
+      <div class="form-group"><label class="form-label" for="bo-cep">CEP</label><input type="text" id="bo-cep" placeholder="00000-000" maxlength="9"/></div>
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label class="form-label" for="bo-p2b">P2B / Ordem</label><input type="text" id="bo-p2b"/><div class="campo-err" id="err-bo-p2b"></div></div>
+      <div class="form-group"><label class="form-label" for="bo-protocolo">Radar (protocolo TIM)</label><input type="text" id="bo-protocolo" placeholder="Ex: 123456789"/></div>
+      <div class="form-group"><label class="form-label" for="bo-status">Fila</label><select id="bo-status"></select></div>
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label class="form-label" for="bo-data-entrada">Data de entrada</label><input type="date" id="bo-data-entrada"/></div>
+      <div class="form-group"><label class="form-label" for="bo-data-input">Data do input</label><input type="date" id="bo-data-input"/></div>
+      <div class="form-group" id="bo-wrap-data-ativacao"><label class="form-label" for="bo-data-ativacao">Data de ativação</label><input type="date" id="bo-data-ativacao"/><div class="campo-err" id="err-bo-data-ativacao"></div></div>
     </div>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label" for="bo-protocolo">Nº do pedido/protocolo TIM</label><input type="text" id="bo-protocolo" placeholder="Ex: 123456789"/></div>
-      <div class="form-group"><label class="form-label" for="bo-status">Fila</label><select id="bo-status"></select></div>
+      <div class="form-group" id="bo-wrap-consultor"><label class="form-label" for="bo-consultor">Consultor responsável pela venda</label><select id="bo-consultor"><option value="">—</option></select></div>
+      <div class="form-group"><label class="form-label" for="bo-consultor-sistema">Consultor Sistema (login TIM)</label><select id="bo-consultor-sistema"></select></div>
+    </div>
+    <div class="grid-3">
+      <div class="form-group"><label class="form-label" for="bo-supervisor">Supervisor</label><select id="bo-supervisor"></select></div>
+      <div class="form-group"><label class="form-label" for="bo-bko">BKO</label><select id="bo-bko"></select></div>
+      <div class="form-group"><label class="form-label" for="bo-sede">Sede</label><select id="bo-sede"></select></div>
     </div>
     <div id="bo-checklist-wrap" style="display:none;margin-bottom:.75rem;"><button class="btn-sm" type="button" onclick="abrirChecklistBackoffice(document.getElementById('bo-id').value)"><i class="ti ti-checklist"></i> Ver checklist do consultor</button></div>
     <div class="prop-section">Produtos</div>
     <div id="bo-produtos-lista"></div>
     <button class="btn-sm btn-verde" type="button" onclick="adicionarProdutoBackoffice()" style="margin-bottom:.5rem;"><i class="ti ti-plus"></i> Adicionar produto</button>
     <div style="text-align:right;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:1rem;">Total do pedido: <span id="bo-produtos-total">R$ 0,00</span></div>
-    <div class="form-group" id="bo-wrap-consultor"><label class="form-label">Consultor responsável pela venda</label><select id="bo-consultor"><option value="">—</option></select></div>
     <div class="form-group"><label class="form-label">Observações / pendências</label><textarea id="bo-obs" placeholder="Ex: aguardando documento do cliente..."></textarea></div>
     <div id="bo-anexos" style="margin-top:1rem;"></div>
     <div id="bo-historico-wrap" style="display:none;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
@@ -1156,6 +1172,37 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
     <div class="modal-footer">
       <button class="btn" onclick="fecharModal('modal-ativacao-bo')">Cancelar</button>
       <button class="btn btn-primary" onclick="confirmarAtivacaoBackoffice()"><i class="ti ti-check"></i> Confirmar ativação</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL P2B (trava para avançar o pedido) -->
+<div class="modal-bg" id="modal-p2b" style="z-index:110;">
+  <div class="modal" style="max-width:420px;">
+    <h3><i class="ti ti-hash"></i> Falta o P2B / Ordem</h3>
+    <div style="font-size:13px;color:var(--ink-2);margin-bottom:1rem;">Ele é obrigatório para o pedido de <strong id="p2b-cliente"></strong> avançar.</div>
+    <div class="form-group"><label class="form-label" for="p2b-valor">P2B / Ordem</label><input type="text" id="p2b-valor" onkeydown="if(event.key==='Enter')responderP2B(true)"/><div class="campo-err" id="err-p2b-valor"></div></div>
+    <div class="modal-footer">
+      <button class="btn" onclick="responderP2B(false)">Cancelar</button>
+      <button class="btn btn-primary" onclick="responderP2B(true)"><i class="ti ti-check"></i> Continuar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EXPORTAR PEDIDOS -->
+<div class="modal-bg" id="modal-exportar-pedidos">
+  <div class="modal" style="max-width:460px;">
+    <h3><i class="ti ti-table-export"></i> Exportar planilha de pedidos</h3>
+    <div class="form-group"><label class="form-label" for="ex-campo">Período pela</label><select id="ex-campo"><option value="entrada">Data de entrada</option><option value="ativacao">Data de ativação</option></select></div>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label" for="ex-de">De</label><input type="date" id="ex-de"/></div>
+      <div class="form-group"><label class="form-label" for="ex-ate">Até</label><input type="date" id="ex-ate"/></div>
+    </div>
+    <div class="form-group"><label class="form-label" for="ex-status">Status</label><select id="ex-status"></select></div>
+    <div style="font-size:12px;color:var(--ink-3);">Sem datas, exporta todos os períodos. Cada plano do pedido vira uma linha.</div>
+    <div class="modal-footer">
+      <button class="btn" onclick="fecharModal('modal-exportar-pedidos')">Cancelar</button>
+      <button class="btn btn-primary" onclick="exportarPedidos()"><i class="ti ti-download"></i> Gerar planilha</button>
     </div>
   </div>
 </div>
@@ -1695,15 +1742,17 @@ async function login(user){
   // Perfis precisam estar carregados antes dos listeners (a permissão de Backoffice define quais consultas são feitas)
   await loadUsersFirebase();
   await carregarPrefs();
+  await carregarListas();
   renderUsuarios();atualizarSelectsConsultor();
   if(user==='master')sincronizarUidRev();
-  iniciarSync();iniciarSyncRenovacoes();iniciarSyncBackoffice();setTab('dashboard');
+  iniciarSync();iniciarSyncRenovacoes();iniciarSyncBackoffice();iniciarSyncComissoes();setTab('dashboard');
   tratarLinkDocs();
 }
 function logout(){
   if(_unsub){_unsub();_unsub=null;}
   if(_unsubRen){_unsubRen();_unsubRen=null;}
   if(_unsubBo){_unsubBo();_unsubBo=null;}
+  pararSyncComissoes();
   propostas=[];renovacoes=[];backofficeLista=[];
   currentUser=null;
   auth.signOut().catch(function(e){});
@@ -1771,7 +1820,7 @@ function setTab(tab){
   else if(tab==='renovacoes')renderRenovacoes();
   else if(tab==='backoffice')renderBackoffice();
   else if(tab==='disparo')renderDisparo();
-  else if(tab==='usuarios'){renderUsuarios();preencherPrefs();}
+  else if(tab==='usuarios'){renderUsuarios();preencherPrefs();renderListasPedidos();}
 }
 window.setTab=setTab;
 
@@ -2209,11 +2258,15 @@ async function transferirParaBackoffice(docId,checklistOverride){
   if(!p||p.backofficeId)return; // idempotente: já transferido, não duplica
   const linhas=parseFloat(p.linhas)||0, receita=parseFloat(p.receita)||0;
   const valorUnit=linhas?Math.round((receita/linhas)*100)/100:receita;
+  const tipoPedido=p.tipo==='portado'?'PORTABILIDADE':(p.tipo==='renovacao'?'RENOVAÇÃO':'NOVO');
+  const linha=linhaParaSalvar(novaLinhaPedido({tipoPedido:tipoPedido,quantidade:p.tipo==='renovacao'?0:(linhas||''),
+    qtdPortabilidade:p.tipo==='portado'?(linhas||''):'',qtdRenegociacao:p.tipo==='renovacao'?(linhas||''):'',valor:valorUnit}));
   try{
+    const idsPedido=await garantirIdsPedido([linha],[],Date.now());
     const boDoc=await db.collection('backoffice').add({
       razao:p.razao||'', cnpj:p.cnpj||'', responsavel:p.responsavel||'', telefone:p.telefone||'',
       consultor:p.consultor||'', protocolo:'', propostaId:docId,
-      produtos:[{nome:(TIPOS[p.tipo]&&TIPOS[p.tipo].label)||'Plano',quantidade:linhas||'',valor:valorUnit}],
+      produtos:[linha],idsPedido:idsPedido,dataEntrada:dateStr(new Date()),
       checklist:checklistOverride||p.checklist||null,
       status:ETAPAS_BACKOFFICE[0].id,
       historico:[{data:Date.now(),autor:currentUser,texto:'Transferido do Pipeline (proposta)'}],
@@ -2458,6 +2511,290 @@ function getRenovacoes(){
   return veTudoPropostas()?renovacoes:renovacoes.filter(function(r){return r.consultor===currentUser;});
 }
 
+// ========= PEDIDOS (campos da planilha de controle) =========
+// O pedido é o card do Backoffice. Cada plano do card (produtos[]) é um pedido da planilha, com ID próprio.
+// Listas fechadas vêm de config/listas (o master cadastra em Usuários). Aqui ficam só os valores fixos de
+// negócio, usados enquanto o documento não existe; nomes de pessoas e sedes não são escritos no código.
+const LISTAS_PADRAO={
+  tipoVenda:['MÓVEL','FIBRA'],
+  tipoPedido:['NOVO','PORTABILIDADE','RENOVAÇÃO','RENEGOCIAÇÃO','ADITIVO - NOVO','ADITIVO - PORTABILIDADE'],
+  statusPagamento:['A PAGAR','PAGO','RETIDO','ESTORNADO','NÃO ELEGÍVEL'],
+  conferido:['SIM','NÃO','DIVERGENTE','AGUARDANDO'],
+  consultorSistema:[],supervisor:[],bko:[],sede:[],
+  nomes:{},vinculos:{}
+};
+const LISTAS_EDITAVEIS=[
+  ['consultorSistema','Consultor Sistema'],['supervisor','Supervisor'],['bko','BKO'],['sede','Sede'],
+  ['tipoVenda','Tipo de Venda'],['tipoPedido','Tipo de Pedido'],['statusPagamento','Status Pagamento'],['conferido','Conferido Espelho']
+];
+let LISTAS=JSON.parse(JSON.stringify(LISTAS_PADRAO));
+async function carregarListas(){
+  LISTAS=JSON.parse(JSON.stringify(LISTAS_PADRAO));
+  try{const sn=await db.collection('config').doc('listas').get();if(sn.exists)Object.assign(LISTAS,sn.data());}
+  catch(e){console.warn('Listas padrão em uso',e);}
+}
+
+// Comissão fica em coleção separada: só o master lê e grava (ver firestore.rules).
+let COMISSOES={},_unsubCom=null;
+function iniciarSyncComissoes(){
+  pararSyncComissoes();
+  if(currentUser!=='master')return;
+  try{
+    _unsubCom=db.collection('comissoes').onSnapshot(function(snap){
+      COMISSOES={};snap.docs.forEach(function(d){COMISSOES[d.id]=d.data().linhas||{};});
+    },function(e){console.warn('Comissões indisponíveis',e);});
+  }catch(e){}
+}
+function pararSyncComissoes(){if(_unsubCom){_unsubCom();_unsubCom=null;}COMISSOES={};}
+
+// ----- Campos calculados (nunca digitados) -----
+function numQtd(v){const n=parseFloat(v);return n>0?n:0;}
+function qtdFaturavel(pr){return numQtd(pr.quantidade)>0?numQtd(pr.quantidade):numQtd(pr.qtdRenegociacao);}
+function receitaLinha(pr){return Math.round(qtdFaturavel(pr)*valorNum(pr.valor)*100)/100;}
+
+// ----- ID Pedido (PED-AAAA-NNNN) -----
+async function reservarIdsPedido(n,ano){
+  const ref=db.collection('contadores').doc('pedidos_'+ano);
+  return db.runTransaction(async function(t){
+    const sn=await t.get(ref);
+    const ultimo=sn.exists?(sn.data().ultimo||0):0;
+    t.set(ref,{ultimo:ultimo+n});
+    const ids=[];for(let i=1;i<=n;i++)ids.push(formatarIdPedido(ano,ultimo+i));
+    return ids;
+  });
+}
+function formatarIdPedido(ano,n){return 'PED-'+ano+'-'+String(n).padStart(4,'0');}
+// Dá ID às linhas que ainda não têm (nunca troca um existente). Devolve todos os IDs que o card já usou.
+async function garantirIdsPedido(produtos,idsJaUsados,criadoEm){
+  const sem=produtos.filter(function(p){return !p.idPedido;});
+  if(sem.length){
+    try{
+      const ids=await reservarIdsPedido(sem.length,new Date(criadoEm||Date.now()).getFullYear());
+      sem.forEach(function(p,i){p.idPedido=ids[i];});
+    }catch(e){console.warn('Não foi possível gerar o ID do pedido',e);}
+  }
+  return Array.from(new Set((idsJaUsados||[]).concat(produtos.map(function(p){return p.idPedido;}).filter(Boolean))));
+}
+
+// ----- Travas -----
+// P2B/Ordem é obrigatório da "Análise antifraude" em diante (sair do "Pendente input"); cancelar não exige.
+function exigeP2B(status){
+  if(status==='ativo')return true;
+  const i=ETAPAS_BACKOFFICE.findIndex(function(e){return e.id===status;});
+  return i>=0&&i>=ETAPAS_BACKOFFICE.findIndex(function(e){return e.id==='antifraude';});
+}
+let _p2bResolve=null;
+function pedirP2B(p){
+  return new Promise(function(resolve){
+    if(_p2bResolve)_p2bResolve(null);
+    _p2bResolve=resolve;
+    document.getElementById('p2b-cliente').textContent=p.razao||'';
+    const inp=document.getElementById('p2b-valor');inp.value='';errCampo('p2b-valor','');
+    document.getElementById('modal-p2b').classList.add('open');
+    inp.focus();
+  });
+}
+function responderP2B(ok){
+  const v=document.getElementById('p2b-valor').value.trim();
+  if(ok&&!v){errCampo('p2b-valor','Informe o P2B / Ordem.');return;}
+  const r=_p2bResolve;_p2bResolve=null;
+  document.getElementById('modal-p2b').classList.remove('open');
+  if(r)r(ok?v:null);
+}
+window.responderP2B=responderP2B;
+// Campos que acompanham uma troca de fila. Devolve null se a pessoa desistir.
+async function camposTrocaFila(p,novoStatus){
+  const extra={};
+  if(!exigeP2B(novoStatus))return extra;
+  if(!String(p.p2b||'').trim()){
+    const v=await pedirP2B(p);
+    if(!v)return null;
+    extra.p2b=v;
+  }
+  if(!p.dataInput)extra.dataInput=dateStr(new Date());
+  return extra;
+}
+
+// ----- Formulário -----
+function fmtCEP(v){const d=String(v||'').replace(/\D/g,'').slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d;}
+function opcoesLista(valores,atual){
+  const l=(valores||[]).slice();
+  if(atual&&l.indexOf(atual)<0)l.push(atual);
+  return '<option value="">—</option>'+l.map(function(v){return '<option value="'+escHtml(v)+'"'+(v===atual?' selected':'')+'>'+escHtml(v)+'</option>';}).join('');
+}
+// Consultor e Consultor Sistema são campos separados (muitos para muitos): os logins ligados ao consultor vêm primeiro.
+function preencherConsultorSistema(atual){
+  const sel=document.getElementById('bo-consultor-sistema');
+  const vinc=(LISTAS.vinculos&&LISTAS.vinculos[document.getElementById('bo-consultor').value])||[];
+  const todos=(LISTAS.consultorSistema||[]).slice();
+  if(atual&&todos.indexOf(atual)<0)todos.push(atual);
+  const opt=function(v){return '<option value="'+escHtml(v)+'">'+escHtml(v)+'</option>';};
+  const meus=todos.filter(function(v){return vinc.indexOf(v)>=0;}),outros=todos.filter(function(v){return vinc.indexOf(v)<0;});
+  sel.innerHTML='<option value="">—</option>'+(meus.length?'<optgroup label="Logins deste consultor">'+meus.map(opt).join('')+'</optgroup>'+(outros.length?'<optgroup label="Outros">'+outros.map(opt).join('')+'</optgroup>':''):outros.map(opt).join(''));
+  sel.value=atual||'';
+}
+
+const CAMPOS_PEDIDO_FORM=['bo-cep','bo-p2b','bo-data-entrada','bo-data-input','bo-data-ativacao','bo-consultor-sistema','bo-supervisor','bo-bko','bo-sede'];
+function preencherCamposPedido(p){
+  const v=function(id,val){document.getElementById(id).value=val||'';};
+  v('bo-cep',p?p.cep:'');
+  v('bo-p2b',p?p.p2b:'');
+  v('bo-data-entrada',p?(p.dataEntrada||(p.criadoEm?dateStr(new Date(p.criadoEm)):'')):dateStr(new Date()));
+  v('bo-data-input',p?p.dataInput:'');
+  v('bo-data-ativacao',p?p.dataAtivacao:'');
+  document.getElementById('bo-wrap-data-ativacao').style.display=(p&&p.status==='ativo')?'':'none';
+  document.getElementById('bo-supervisor').innerHTML=opcoesLista(LISTAS.supervisor,p&&p.supervisor);
+  document.getElementById('bo-bko').innerHTML=opcoesLista(LISTAS.bko,p&&p.bko);
+  document.getElementById('bo-sede').innerHTML=opcoesLista(LISTAS.sede,p&&p.sede);
+  preencherConsultorSistema(p?p.consultorSistema:'');
+  ['bo-p2b','bo-data-ativacao'].forEach(function(id){errCampo(id,'');});
+}
+function lerCamposPedido(){
+  const v=function(id){return document.getElementById(id).value.trim();};
+  return{cep:fmtCEP(v('bo-cep')),p2b:v('bo-p2b'),dataEntrada:v('bo-data-entrada'),dataInput:v('bo-data-input'),
+    consultorSistema:v('bo-consultor-sistema'),supervisor:v('bo-supervisor'),bko:v('bo-bko'),sede:v('bo-sede')};
+}
+
+function novaLinhaPedido(base){return Object.assign({id:Date.now()+Math.random(),nome:'',pacote:'',tipoVenda:'',tipoPedido:'',quantidade:'',qtdPortabilidade:'',qtdRenegociacao:'',valor:'',fastChip:'',aparelhos:'',agendamento:'',com:{}},base||{});}
+function linhaTemDados(l){return ['nome','pacote','tipoVenda','tipoPedido','quantidade','qtdPortabilidade','qtdRenegociacao','valor','fastChip','aparelhos','agendamento'].some(function(k){return String(l[k]==null?'':l[k]).trim()!=='';});}
+// O que vai para o banco (sem o id de tela e sem a comissão, que é gravada à parte).
+function linhaParaSalvar(l){
+  const q=function(v){return String(v==null?'':v).trim()===''?'':numQtd(v);};
+  const o={nome:String(l.nome||'').trim(),pacote:String(l.pacote||'').trim(),tipoVenda:l.tipoVenda||'',tipoPedido:l.tipoPedido||'',
+    quantidade:q(l.quantidade),qtdPortabilidade:q(l.qtdPortabilidade),qtdRenegociacao:q(l.qtdRenegociacao),valor:l.valor===''?'':valorNum(l.valor),
+    fastChip:q(l.fastChip),aparelhos:String(l.aparelhos||'').trim(),agendamento:l.agendamento||''};
+  if(l.idPedido)o.idPedido=l.idPedido;
+  return o;
+}
+
+// ----- Listas dos pedidos (tela do master, em Usuários) -----
+function consultoresDaPlanilha(){return ['master'].concat(getListaConsultores()).filter(function(k){return USERS[k];});}
+function nomeNaPlanilha(k){
+  if(!k)return'';
+  return (LISTAS.nomes&&LISTAS.nomes[k])||String((USERS[k]&&USERS[k].nome)||k).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
+}
+function renderListasPedidos(){
+  const box=document.getElementById('cfg-listas');
+  if(!box||currentUser!=='master')return;
+  const areas=LISTAS_EDITAVEIS.map(function(l){
+    return '<div class="form-group"><label class="form-label" for="lst-'+l[0]+'">'+l[1]+'</label><textarea id="lst-'+l[0]+'" rows="5">'+escHtml((LISTAS[l[0]]||[]).join('\n'))+'</textarea></div>';
+  }).join('');
+  const sistema=LISTAS.consultorSistema||[];
+  const linhas=consultoresDaPlanilha().map(function(k){
+    const vinc=(LISTAS.vinculos&&LISTAS.vinculos[k])||[];
+    const marcas=sistema.map(function(n){
+      return '<label style="display:inline-flex;align-items:center;gap:4px;margin:0 10px 4px 0;font-size:12px;"><input type="checkbox" style="width:auto;height:auto;" data-vinc="'+escHtml(k)+'" value="'+escHtml(n)+'"'+(vinc.indexOf(n)>=0?' checked':'')+'/> '+escHtml(n)+'</label>';
+    }).join('')||'<span style="font-size:12px;color:var(--ink-3);">Cadastre a lista Consultor Sistema e salve para marcar.</span>';
+    return '<div style="border-top:1px solid var(--line);padding:8px 0;"><div class="grid-2" style="align-items:center;">'
+      +'<div style="font-size:13px;font-weight:500;">'+escHtml(rotuloConsultor(k))+'</div>'
+      +'<input type="text" data-nome-planilha="'+escHtml(k)+'" value="'+escHtml(nomeNaPlanilha(k))+'" aria-label="Nome na planilha de '+escHtml(rotuloConsultor(k))+'"/>'
+      +'</div><div style="margin-top:6px;">'+marcas+'</div></div>';
+  }).join('');
+  box.innerHTML='<div style="font-size:16px;font-weight:500;margin-bottom:2px;">Listas dos pedidos</div>'
+    +'<div style="font-size:13px;color:var(--ink-3);margin-bottom:1rem;">Um item por linha, escrito exatamente como deve sair na planilha.</div>'
+    +'<div class="grid-2">'+areas+'</div>'
+    +'<div style="font-size:13px;font-weight:600;margin:.5rem 0;">Consultor: nome na planilha e logins que usa no sistema da TIM</div>'
+    +linhas
+    +'<button class="btn btn-primary" type="button" onclick="salvarListasPedidos()" style="margin-top:.75rem;"><i class="ti ti-check"></i> Salvar listas</button>';
+}
+async function salvarListasPedidos(){
+  if(currentUser!=='master')return;
+  const dados={};
+  LISTAS_EDITAVEIS.forEach(function(l){
+    dados[l[0]]=Array.from(new Set(document.getElementById('lst-'+l[0]).value.split('\n').map(function(s){return s.trim();}).filter(Boolean)));
+  });
+  dados.nomes={};dados.vinculos={};
+  document.querySelectorAll('[data-nome-planilha]').forEach(function(i){const v=i.value.trim();if(v)dados.nomes[i.dataset.nomePlanilha]=v;});
+  document.querySelectorAll('[data-vinc]:checked').forEach(function(c){
+    if(dados.consultorSistema.indexOf(c.value)<0)return;
+    (dados.vinculos[c.dataset.vinc]=dados.vinculos[c.dataset.vinc]||[]).push(c.value);
+  });
+  try{
+    await db.collection('config').doc('listas').set(dados);
+    Object.assign(LISTAS,dados);renderListasPedidos();showNotif('Listas salvas!');
+  }catch(e){console.error(e);showNotif('Erro ao salvar as listas'+(e&&e.code?' ('+e.code+')':'')+'.',true);}
+}
+window.salvarListasPedidos=salvarListasPedidos;
+
+// ----- Exportação no padrão da planilha (36 colunas, uma linha por plano) -----
+const COLUNAS_PLANILHA=[['ID Pedido',12],['P2B / Ordem',16],['Status',26],['Data Entrada',13],['Data Imput',13],['Data Ativação',14],['Razão Social',42],['CNPJ',20],['CEP',11],['Fone',15],['Contato',18],['Consultor',14],['Consultor Sistema',18],['Supervisor',13],['BKO',10],['Sede',8],['Tipo de Venda',14],['Tipo de Pedido',22],['Plano',24],['Pacote',16],['Qtd. Acessos',13],['Qtd. Portabilidade',18],['Qtd. Renegociação',18],['Qtd. Faturável',14],['Valor do Plano',15],['Receita Contratada',18],['Fast Chip',10],['Aparelhos',28],['Agendamento Port/Inst',20],['Radar',14],['Observação',34],['Valor Comissão',15],['Status Pagamento',17],['Data Pagamento',15],['Competência',13],['Conferido Espelho',17]];
+// "AAAA-MM" ou "AAAA-MM-DD" -> número de série do Excel (sem fuso horário).
+function serialExcel(s){
+  const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(s||''));
+  return m?(Date.UTC(+m[1],+m[2]-1,+(m[3]||1))-Date.UTC(1899,11,30))/86400000:null;
+}
+function dataEntradaPedido(p){return p.dataEntrada||(p.criadoEm?dateStr(new Date(p.criadoEm)):'');}
+// Células de uma linha da planilha (n = número da linha no Excel, para as fórmulas).
+function celulasPedido(p,pr,com,n){
+  const t=function(v,z){return v===''||v==null?null:(z?{t:'s',v:String(v),z:z}:{t:'s',v:String(v)});};
+  const num=function(v,z){return v===''||v==null?null:{t:'n',v:Number(v),z:z||'0'};};
+  const data=function(v,z){const s=serialExcel(v);return s==null?null:{t:'n',v:s,z:z||'DD/MM/YYYY'};};
+  const moeda='R$ #,##0.00';
+  const faturavel=qtdFaturavel(pr);
+  const pagar=com.statusPagamento==='A PAGAR'&&!p.dataAtivacao?'':com.statusPagamento;
+  return[
+    t(pr.idPedido),t(p.p2b,'@'),t(nomeEtapaBackoffice(p.status)),
+    data(dataEntradaPedido(p)),data(p.dataInput),data(p.dataAtivacao),
+    t(p.razao),t(p.cnpj,'@'),t(p.cep,'@'),t(telPrincipal(p.telefone),'@'),t(p.responsavel),
+    t(nomeNaPlanilha(p.consultor)),t(p.consultorSistema),t(p.supervisor),t(p.bko),t(p.sede),
+    t(pr.tipoVenda),t(pr.tipoPedido),t(pr.nome),t(pr.pacote),
+    num(numQtd(pr.quantidade)),num(numQtd(pr.qtdPortabilidade)),num(numQtd(pr.qtdRenegociacao)),
+    {t:'n',v:faturavel,f:'IF(U'+n+'>0,U'+n+',W'+n+')',z:'0'},
+    num(valorNum(pr.valor),moeda),
+    {t:'n',v:receitaLinha(pr),f:'X'+n+'*Y'+n,z:moeda},
+    num(numQtd(pr.fastChip)),t(pr.aparelhos),data(pr.agendamento),t(p.protocolo,'@'),t(p.obs),
+    com.valor===''||com.valor==null?null:num(valorNum(com.valor),moeda),
+    t(pagar),data(com.dataPagamento),data(com.competencia,'MM/YYYY'),t(com.conferido)
+  ];
+}
+function filtrarPedidosExportacao(lista,f){
+  return lista.filter(function(p){
+    if(f.status&&p.status!==f.status)return false;
+    if(f.de||f.ate){
+      const d=f.campo==='ativacao'?(p.dataAtivacao||''):dataEntradaPedido(p);
+      if(!d||(f.de&&d<f.de)||(f.ate&&d>f.ate))return false;
+    }
+    return true;
+  }).sort(function(a,b){return dataEntradaPedido(a).localeCompare(dataEntradaPedido(b))||(a.criadoEm||0)-(b.criadoEm||0);});
+}
+function montarPlanilhaPedidos(lista){
+  const ws=XLSX.utils.aoa_to_sheet([COLUNAS_PLANILHA.map(function(c){return c[0];})]);
+  let n=1,semId=0;
+  lista.forEach(function(p){
+    const linhas=(p.produtos&&p.produtos.length)?p.produtos:[{}];
+    linhas.forEach(function(pr){
+      n++;if(!pr.idPedido)semId++;
+      const com=(COMISSOES[p._docId]&&pr.idPedido&&COMISSOES[p._docId][pr.idPedido])||{};
+      celulasPedido(p,pr,com,n).forEach(function(c,col){if(c)ws[XLSX.utils.encode_cell({r:n-1,c:col})]=c;});
+    });
+  });
+  const fim=XLSX.utils.encode_cell({r:n-1,c:COLUNAS_PLANILHA.length-1});
+  ws['!ref']='A1:'+fim;
+  ws['!cols']=COLUNAS_PLANILHA.map(function(c){return{wch:c[1]};});
+  ws['!autofilter']={ref:'A1:'+fim};
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'PEDIDOS');
+  return{wb:wb,linhas:n-1,semId:semId};
+}
+function abrirModalExportarPedidos(){
+  const todas=ETAPAS_BACKOFFICE.concat([ETAPA_ATIVO_BACKOFFICE,ETAPA_CANCELADO_BACKOFFICE]);
+  document.getElementById('ex-status').innerHTML='<option value="">Todos os status</option>'+todas.map(function(e){return '<option value="'+e.id+'">'+e.nome+'</option>';}).join('');
+  document.getElementById('modal-exportar-pedidos').classList.add('open');
+}
+window.abrirModalExportarPedidos=abrirModalExportarPedidos;
+function exportarPedidos(){
+  const v=function(id){return document.getElementById(id).value;};
+  const lista=filtrarPedidosExportacao(getBackoffice(),{campo:v('ex-campo'),de:v('ex-de'),ate:v('ex-ate'),status:v('ex-status')});
+  if(!lista.length){showNotif('Nenhum pedido com esse filtro.',true);return;}
+  carregarSheetJS(function(){
+    const r=montarPlanilhaPedidos(lista);
+    XLSX.writeFile(r.wb,'PEDIDOS_M3_'+dateStr(new Date())+'.xlsx');
+    fecharModal('modal-exportar-pedidos');
+    showNotif('Planilha gerada: '+r.linhas+' linha(s).'+(r.semId?' '+r.semId+' ainda sem ID Pedido.':''),!!r.semId);
+  });
+}
+window.exportarPedidos=exportarPedidos;
+
 // ========= BACKOFFICE =========
 const ETAPAS_BACKOFFICE=[
   {id:'gerar_contrato',nome:'Gerar contrato',cor:'#60a5e8'},
@@ -2500,10 +2837,9 @@ function mesChaveBO(dataStr){if(!dataStr)return'';const d=new Date(dataStr+'T12:
 function mesAtualChaveBO(){const h=new Date();return h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0');}
 
 function totaisProdutosBackoffice(p){
-  const produtos=p.produtos||[];
-  let qtd=0,valor=0;
-  produtos.forEach(function(pr){qtd+=parseFloat(pr.quantidade)||0;valor+=(parseFloat(pr.quantidade)||0)*(parseFloat(pr.valor)||0);});
-  return{qtd,valor};
+  let qtd=0,acessos=0,valor=0;
+  (p.produtos||[]).forEach(function(pr){qtd+=qtdFaturavel(pr);acessos+=numQtd(pr.quantidade);valor+=receitaLinha(pr);});
+  return{qtd:qtd,acessos:acessos,valor:Math.round(valor*100)/100};
 }
 
 function nomeEtapaBackoffice(id){
@@ -2543,7 +2879,7 @@ function slaBadgeBO(p){
   return '<span class="kc-tag" style="background:'+cor[0]+';color:'+cor[1]+';" title="Tempo nesta etapa (SLA: verde até '+PREFS.slaVerde+'d, amarelo até '+PREFS.slaAmarelo+'d)">'+(d===0?'hoje':d+'d nesta etapa')+'</span>';
 }
 function numeroPedidoBO(p){
-  return p.protocolo?'<span class="kc-tag" style="background:var(--chip);color:var(--ink-2);" title="Número do pedido">#'+escHtml(p.protocolo)+'</span>'
+  return p.protocolo?'<span class="kc-tag" style="background:var(--chip);color:var(--ink-2);" title="Radar (protocolo TIM)">#'+escHtml(p.protocolo)+'</span>'
     :'<span class="kc-tag" style="background:var(--chip);color:var(--ink-3);" title="Pedido ainda sem número">sem nº</span>';
 }
 function abrirCancelamentoBO(docId){
@@ -2589,7 +2925,9 @@ function renderBackoffice(){
       const buscaLimpa=busca.replace(/\D/g,'');
       return (p.razao||'').toLowerCase().includes(busca)
         || (buscaLimpa&&cnpjLimpo.includes(buscaLimpa))
-        || (p.cnpj||'').toLowerCase().includes(busca);
+        || (p.cnpj||'').toLowerCase().includes(busca)
+        || (p.p2b||'').toLowerCase().includes(busca)
+        || (p.idsPedido||[]).some(function(id){return id.toLowerCase().includes(busca);});
     });
   }
   const podeMover=podeMoverBackoffice();
@@ -2725,7 +3063,10 @@ async function onDropBo(e,statusId){
   if(!p||p.status===statusId){dragIdBo=null;return;}
   if(statusId==='cancelado'){dragIdBo=null;abrirCancelamentoBO(p._docId);return;}
   const texto='Moveu de "'+nomeEtapaBackoffice(p.status)+'" para "'+nomeEtapaBackoffice(statusId)+'"';
-  try{await db.collection('backoffice').doc(dragIdBo).update({status:statusId,etapaDesde:Date.now(),atualizadoEm:Date.now(),historico:novoHistoricoBackoffice(dragIdBo,texto)});showNotif('Movido para: '+ETAPAS_BACKOFFICE.find(e=>e.id===statusId).nome);}
+  const idArrastado=dragIdBo;dragIdBo=null;
+  const extra=await camposTrocaFila(p,statusId);
+  if(extra===null)return;
+  try{await db.collection('backoffice').doc(idArrastado).update(Object.assign({status:statusId,etapaDesde:Date.now(),atualizadoEm:Date.now(),historico:novoHistoricoBackoffice(idArrastado,texto)},extra));showNotif('Movido para: '+ETAPAS_BACKOFFICE.find(e=>e.id===statusId).nome);}
   catch(err){console.error('Erro ao mover pedido',err);showNotif('Erro ao mover'+(err&&err.code?' ('+err.code+')':'')+'.',true);}
   dragIdBo=null;
 }
@@ -2734,10 +3075,8 @@ window.onDragStartBo=onDragStartBo;window.onDragOverBo=onDragOverBo;window.onDra
 // Produtos dinâmicos do pedido de backoffice
 let _produtosBackoffice=[],_boProdutosReadOnly=false;
 
-function adicionarProdutoBackoffice(nome,quantidade,valor){
-  nome=nome||'';quantidade=quantidade||'';valor=valor||'';
-  const id=Date.now()+Math.random();
-  _produtosBackoffice.push({id:id,nome:nome,quantidade:quantidade,valor:valor});
+function adicionarProdutoBackoffice(){
+  _produtosBackoffice.push(novaLinhaPedido());
   renderProdutosBackoffice();
 }
 window.adicionarProdutoBackoffice=adicionarProdutoBackoffice;
@@ -2756,47 +3095,69 @@ function updateProdutoBackoffice(id,campo,valor){
 }
 window.updateProdutoBackoffice=updateProdutoBackoffice;
 
+function textoCalculado(l){
+  return (l.idPedido||'ID gerado ao salvar')+' · Faturável: '+qtdFaturavel(l)+' · Receita contratada: '+fmtMoeda(receitaLinha(l));
+}
 function atualizarTotaisProdutos(){
   let totalGeral=0;
   _produtosBackoffice.forEach(function(p){
-    const qtd=parseFloat(p.quantidade)||0,val=parseFloat(p.valor)||0;
-    const totalLinha=qtd*val;
-    totalGeral+=totalLinha;
+    totalGeral+=receitaLinha(p);
     const linhaEl=document.getElementById('bo-prod-total-'+p.id);
-    if(linhaEl)linhaEl.textContent='Total: R$ '+totalLinha.toLocaleString('pt-BR',{minimumFractionDigits:2});
+    if(linhaEl)linhaEl.textContent=textoCalculado(p);
   });
   const totalEl=document.getElementById('bo-produtos-total');
-  if(totalEl)totalEl.textContent='R$ '+totalGeral.toLocaleString('pt-BR',{minimumFractionDigits:2});
+  if(totalEl)totalEl.textContent=fmtMoeda(totalGeral);
 }
 
 function renderProdutosBackoffice(){
   const container=document.getElementById('bo-produtos-lista');
   if(!container)return;
-  const dis=_boProdutosReadOnly?'disabled':'';
-  let html='';
-  for(let i=0;i<_produtosBackoffice.length;i++){
-    const p=_produtosBackoffice[i];
-    const qtd=parseFloat(p.quantidade)||0,val=parseFloat(p.valor)||0;
-    const totalLinha=qtd*val;
+  const dis=_boProdutosReadOnly?' disabled':'';
+  container.innerHTML=_produtosBackoffice.map(function(p){
     const podeRemover=_produtosBackoffice.length>1&&!_boProdutosReadOnly;
-    html+='<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;">';
-    html+='<div style="display:grid;grid-template-columns:2fr 1fr 1fr 30px;gap:6px;align-items:end;">';
-    html+='<div>'+(i===0?'<label class="form-label">Plano/produto</label>':'')+'<input type="text" '+dis+' value="'+(p.nome||'')+'" placeholder="Ex: TIM Empresas 10GB" data-id="'+p.id+'" data-campo="nome" class="bo-produto-input"/></div>';
-    html+='<div>'+(i===0?'<label class="form-label">Quantidade</label>':'')+'<input type="number" '+dis+' min="0" value="'+(p.quantidade||'')+'" placeholder="Ex: 10" data-id="'+p.id+'" data-campo="quantidade" class="bo-produto-input"/></div>';
-    html+='<div>'+(i===0?'<label class="form-label">Valor unit. (R$)</label>':'')+'<input type="text" '+dis+' value="'+valorParaInput(p.valor)+'" placeholder="Ex: 39,99" data-id="'+p.id+'" data-campo="valor" class="bo-produto-input"/></div>';
-    html+='<div style="padding-bottom:1px;">'+(podeRemover?'<button class="btn-sm btn-del" type="button" style="width:30px;padding:0;justify-content:center;" data-remove-produto="'+p.id+'"><i class="ti ti-minus"></i></button>':'')+'</div>';
-    html+='</div>';
-    html+='<div id="bo-prod-total-'+p.id+'" style="font-size:12px;color:var(--ink-2);margin-top:4px;text-align:right;">Total: R$ '+totalLinha.toLocaleString('pt-BR',{minimumFractionDigits:2})+'</div>';
-    html+='</div>';
-  }
-  container.innerHTML=html;
+    const at=function(campo){return ' data-id="'+p.id+'" data-campo="'+campo+'" class="bo-produto-input"'+dis;};
+    const caixa=function(rotulo,miolo){return '<div><label class="form-label">'+rotulo+'</label>'+miolo+'</div>';};
+    const txt=function(campo,rotulo,ph){return caixa(rotulo,'<input type="text" aria-label="'+rotulo+'" value="'+escHtml(p[campo]||'')+'" placeholder="'+(ph||'')+'"'+at(campo)+'/>');};
+    const num=function(campo,rotulo){return caixa(rotulo,'<input type="number" min="0" aria-label="'+rotulo+'" value="'+(p[campo]===0?0:escHtml(p[campo]||''))+'"'+at(campo)+'/>');};
+    const sel=function(campo,rotulo,lista){return caixa(rotulo,'<select aria-label="'+rotulo+'"'+at(campo)+'>'+opcoesLista(lista,p[campo])+'</select>');};
+    const data=function(campo,rotulo){return caixa(rotulo,'<input type="date" aria-label="'+rotulo+'" value="'+escHtml(p[campo]||'')+'"'+at(campo)+'/>');};
+    let h='<div style="border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:8px;">'
+      +'<div style="display:grid;grid-template-columns:2fr 2fr 30px;gap:6px;align-items:end;margin-bottom:6px;">'
+      +txt('nome','Plano','Ex: TIM Black Empresa III')+txt('pacote','Pacote','Ex: 25GB')
+      +'<div>'+(podeRemover?'<button class="btn-sm btn-del" type="button" style="width:30px;padding:0;justify-content:center;" aria-label="Remover plano" data-remove-produto="'+p.id+'"><i class="ti ti-minus"></i></button>':'')+'</div></div>'
+      +'<div class="grid-4" style="margin-bottom:6px;">'+sel('tipoVenda','Tipo de venda',LISTAS.tipoVenda)+sel('tipoPedido','Tipo de pedido',LISTAS.tipoPedido)+num('quantidade','Qtd. acessos')+num('qtdPortabilidade','Qtd. portabilidade')+'</div>'
+      +'<div class="grid-4" style="margin-bottom:6px;">'+num('qtdRenegociacao','Qtd. renegociação')
+      +caixa('Valor do plano (R$)','<input type="text" aria-label="Valor do plano" value="'+valorParaInput(p.valor)+'" placeholder="Ex: 39,99"'+at('valor')+'/>')
+      +num('fastChip','Fast Chip (qtd.)')+data('agendamento','Agendamento port/inst')+'</div>'
+      +txt('aparelhos','Aparelhos','Preencha se o cliente contratou com aparelho')
+      +'<div id="bo-prod-total-'+p.id+'" style="font-size:12px;color:var(--ink-2);margin-top:6px;text-align:right;">'+textoCalculado(p)+'</div>';
+    // Comissão: preenchida à mão, só o master vê (o CRM não calcula).
+    if(currentUser==='master'){
+      const c=p.com||{};
+      const atc=function(campo){return ' data-id="'+p.id+'" data-com="'+campo+'" class="bo-com-input"'+dis;};
+      h+='<details style="margin-top:6px;"><summary style="font-size:12px;font-weight:600;color:var(--ink-3);cursor:pointer;">Comissão (só o master vê)</summary><div class="grid-3" style="margin-top:6px;">'
+        +caixa('Valor comissão (R$)','<input type="text" aria-label="Valor comissão" value="'+valorParaInput(c.valor)+'"'+atc('valor')+'/>')
+        +caixa('Status pagamento','<select aria-label="Status pagamento"'+atc('statusPagamento')+'>'+opcoesLista(LISTAS.statusPagamento,c.statusPagamento)+'</select>')
+        +caixa('Data pagamento','<input type="date" aria-label="Data pagamento" value="'+escHtml(c.dataPagamento||'')+'"'+atc('dataPagamento')+'/>')
+        +caixa('Competência','<input type="month" aria-label="Competência" value="'+escHtml(c.competencia||'')+'"'+atc('competencia')+'/>')
+        +caixa('Conferido espelho','<select aria-label="Conferido espelho"'+atc('conferido')+'>'+opcoesLista(LISTAS.conferido,c.conferido)+'</select>')
+        +'</div></details>';
+    }
+    return h+'</div>';
+  }).join('');
   const addBtn=container.nextElementSibling;
   if(addBtn)addBtn.style.display=_boProdutosReadOnly?'none':'';
   atualizarTotaisProdutos();
+  const acharLinha=function(el){return _produtosBackoffice.find(function(x){return x.id===parseFloat(el.dataset.id);});};
   container.querySelectorAll('.bo-produto-input').forEach(function(inp){
     const ehValor=inp.dataset.campo==='valor';
     if(ehValor)ligarMoeda(inp);
-    inp.addEventListener('input',function(){updateProdutoBackoffice(parseFloat(this.dataset.id),this.dataset.campo,ehValor?parseMoedaBR(this.value):this.value);});
+    inp.addEventListener('input',function(){updateProdutoBackoffice(parseFloat(this.dataset.id),this.dataset.campo,ehValor?(this.value?parseMoedaBR(this.value):''):this.value);});
+  });
+  container.querySelectorAll('.bo-com-input').forEach(function(inp){
+    const ehValor=inp.dataset.com==='valor';
+    if(ehValor)ligarMoeda(inp);
+    inp.addEventListener('input',function(){const l=acharLinha(this);if(l){l.com=l.com||{};l.com[this.dataset.com]=ehValor?(this.value?parseMoedaBR(this.value):''):this.value;}});
   });
   container.querySelectorAll('[data-remove-produto]').forEach(function(btn){
     btn.addEventListener('click',function(){removerProdutoBackoffice(parseFloat(this.dataset.removeProduto));});
@@ -2806,7 +3167,7 @@ window.renderProdutosBackoffice=renderProdutosBackoffice;
 
 function abrirModalBackoffice(docId,readOnly){
   if(readOnly&&!docId)return;
-  const campos=['bo-razao','bo-cnpj','bo-responsavel','bo-telefone','bo-protocolo','bo-consultor','bo-obs'];
+  const campos=['bo-razao','bo-cnpj','bo-responsavel','bo-telefone','bo-protocolo','bo-consultor','bo-obs'].concat(CAMPOS_PEDIDO_FORM);
   const titulo=document.getElementById('modal-backoffice-titulo');
   const footer=document.querySelector('#modal-backoffice .modal-footer');
   const selConsultor=document.getElementById('bo-consultor');
@@ -2826,12 +3187,17 @@ function abrirModalBackoffice(docId,readOnly){
   document.getElementById('bo-responsavel').value=p?p.responsavel||'':'';
   document.getElementById('bo-telefone').value=p?telefonesParaInput(p):'';
   document.getElementById('bo-protocolo').value=p?p.protocolo||'':'';
+  // Mantém o consultor atual mesmo que ele não esteja na lista (ex.: master), para não apagar ao salvar.
+  if(p&&p.consultor&&consultores.indexOf(p.consultor)<0)selConsultor.innerHTML+='<option value="'+escHtml(p.consultor)+'">'+escHtml(rotuloConsultor(p.consultor))+'</option>';
   selConsultor.value=p?p.consultor||'':'';
+  selConsultor.onchange=function(){preencherConsultorSistema(document.getElementById('bo-consultor-sistema').value);};
+  preencherCamposPedido(p);
   document.getElementById('bo-obs').value=p?p.obs||'':'';
 
   const isReadOnly=!!readOnly;
   _boProdutosReadOnly=isReadOnly;
-  _produtosBackoffice=(p&&p.produtos&&p.produtos.length)?p.produtos.map(function(x){return Object.assign({id:Date.now()+Math.random()},x,{valor:valorNum(x.valor)});}):[{id:Date.now()+Math.random(),nome:'',quantidade:'',valor:''}];
+  const comCard=(p&&COMISSOES[p._docId])||{};
+  _produtosBackoffice=(p&&p.produtos&&p.produtos.length)?p.produtos.map(function(x){return novaLinhaPedido(Object.assign({},x,{valor:x.valor===''||x.valor==null?'':valorNum(x.valor),com:Object.assign({},comCard[x.idPedido])}));}):[novaLinhaPedido()];
   renderProdutosBackoffice();
 
   campos.forEach(function(id){document.getElementById(id).disabled=isReadOnly;});
@@ -2853,7 +3219,8 @@ async function salvarBackoffice(){
   if(existente&&existente.status==='ativo'&&currentUser!=='master'){showNotif('Só o master pode alterar um pedido já ativo.',true);return;}
   const razao=document.getElementById('bo-razao').value.trim();
   if(!razao){showNotif('Preencha a razão social.',true);return;}
-  const produtos=_produtosBackoffice.filter(function(p){return p.nome&&p.nome.trim();}).map(function(p){return{nome:p.nome.trim(),quantidade:p.quantidade,valor:p.valor};});
+  const linhasForm=_produtosBackoffice.filter(function(l){return linhaTemDados(l)||l.idPedido;});
+  const produtos=linhasForm.map(linhaParaSalvar);
   const dados={
     razao,
     cnpj:document.getElementById('bo-cnpj').value.trim(),
@@ -2862,24 +3229,51 @@ async function salvarBackoffice(){
     protocolo:document.getElementById('bo-protocolo').value.trim(),
     consultor:document.getElementById('bo-consultor').value,
     obs:document.getElementById('bo-obs').value.trim(),
-    produtos,
+    ...lerCamposPedido(),
     atualizadoEm:Date.now()
   };
   // Troca de fila pelo próprio formulário (ativar e cancelar têm fluxo próprio, com data e motivo).
   const novaFila=document.getElementById('bo-status').value;
+  // Travas: P2B da "Análise antifraude" em diante; Data de Ativação em pedido ativo e para "A PAGAR".
+  errCampo('bo-p2b','');errCampo('bo-data-ativacao','');
+  const statusFinal=existente&&(existente.status==='ativo'||existente.status==='cancelado')&&novaFila===existente.status?existente.status:novaFila;
+  const mudouFila=!existente||statusFinal!==existente.status;
+  if(mudouFila&&exigeP2B(statusFinal)&&!dados.p2b){errCampo('bo-p2b','Obrigatório para esta fila.');showNotif('Informe o P2B / Ordem.',true);return;}
+  if(mudouFila&&exigeP2B(statusFinal)&&!dados.dataInput)dados.dataInput=dateStr(new Date());
+  if(existente&&existente.status==='ativo'){
+    dados.dataAtivacao=document.getElementById('bo-data-ativacao').value;
+    if(!dados.dataAtivacao){errCampo('bo-data-ativacao','Pedido ativo precisa da data.');return;}
+  }
+  const dataAtivacao=dados.dataAtivacao||(existente&&existente.dataAtivacao)||'';
+  if(currentUser==='master'&&!dataAtivacao&&linhasForm.some(function(l){return l.com&&l.com.statusPagamento==='A PAGAR';})){
+    showNotif('Status Pagamento não pode ser "A PAGAR" sem Data de Ativação.',true);return;
+  }
   if(existente&&novaFila&&novaFila!==existente.status&&existente.status!=='ativo'&&novaFila!=='ativo'&&novaFila!=='cancelado'){
     dados.status=novaFila;
     dados.etapaDesde=Date.now();
     dados.historico=novoHistoricoBackoffice(docId,'Moveu de "'+nomeEtapaBackoffice(existente.status)+'" para "'+nomeEtapaBackoffice(novaFila)+'" (pela edição do pedido)');
   }
   try{
+    dados.idsPedido=await garantirIdsPedido(produtos,existente&&existente.idsPedido,(existente&&existente.criadoEm)||Date.now());
+    dados.produtos=produtos;
+    let idFinal=docId;
     if(docId){await db.collection('backoffice').doc(docId).update(dados);}
     else{
       dados.status=document.getElementById('bo-status').value||ETAPAS_BACKOFFICE[0].id;
       dados.criadoEm=Date.now();
       dados.etapaDesde=Date.now();
       dados.historico=[{data:Date.now(),autor:currentUser,texto:'Pedido criado'}];
-      await db.collection('backoffice').add(dados);
+      idFinal=(await db.collection('backoffice').add(dados)).id;
+    }
+    if(currentUser==='master'){
+      const linhas=Object.assign({},COMISSOES[idFinal]);let mudou=false;
+      linhasForm.forEach(function(l,i){
+        const id=produtos[i].idPedido;if(!id)return;
+        const c=l.com||{};
+        const temAlgo=Object.keys(c).some(function(k){return String(c[k]==null?'':c[k])!=='';});
+        if(temAlgo||linhas[id]){linhas[id]=c;mudou=true;}
+      });
+      if(mudou)await db.collection('comissoes').doc(idFinal).set({linhas:linhas,atualizadoEm:Date.now()});
     }
     fecharModal('modal-backoffice');
     showNotif(docId?'Pedido atualizado!':'Pedido adicionado!');
@@ -2894,13 +3288,23 @@ async function avancarBackoffice(docId,statusAtual){
   if(idx>=ETAPAS_BACKOFFICE.length-1){abrirModalAtivacaoBackoffice(docId);return;}
   const novo=ETAPAS_BACKOFFICE[idx+1].id;
   const texto='Moveu de "'+ETAPAS_BACKOFFICE[idx].nome+'" para "'+ETAPAS_BACKOFFICE[idx+1].nome+'"';
-  try{await db.collection('backoffice').doc(docId).update({status:novo,etapaDesde:Date.now(),atualizadoEm:Date.now(),historico:novoHistoricoBackoffice(docId,texto)});showNotif('Avançou para: '+ETAPAS_BACKOFFICE[idx+1].nome);}
+  const card=backofficeLista.find(function(x){return x._docId===docId;});
+  if(!card)return;
+  const extra=await camposTrocaFila(card,novo);
+  if(extra===null)return;
+  try{await db.collection('backoffice').doc(docId).update(Object.assign({status:novo,etapaDesde:Date.now(),atualizadoEm:Date.now(),historico:novoHistoricoBackoffice(docId,texto)},extra));showNotif('Avançou para: '+ETAPAS_BACKOFFICE[idx+1].nome);}
   catch(e){showNotif('Erro ao atualizar.',true);}
 }
 window.avancarBackoffice=avancarBackoffice;
 
-function abrirModalAtivacaoBackoffice(docId){
+let _extraAtivacao={};
+async function abrirModalAtivacaoBackoffice(docId){
   if(!podeMoverBackoffice())return;
+  const card=backofficeLista.find(function(x){return x._docId===docId;});
+  if(!card)return;
+  const extra=await camposTrocaFila(card,'ativo');
+  if(extra===null)return;
+  _extraAtivacao=extra;
   document.getElementById('at-bo-doc-id').value=docId;
   document.getElementById('at-bo-data').value=dateStr(new Date());
   document.getElementById('modal-ativacao-bo').classList.add('open');
@@ -2916,7 +3320,7 @@ async function confirmarAtivacaoBackoffice(){
   if(!p){showNotif('Pedido não encontrado.',true);return;}
   const texto='Ativado em '+new Date(dataAtivacao+'T12:00').toLocaleDateString('pt-BR');
   try{
-    await db.collection('backoffice').doc(docId).update({status:'ativo',dataAtivacao,etapaDesde:Date.now(),atualizadoEm:Date.now(),historico:novoHistoricoBackoffice(docId,texto)});
+    await db.collection('backoffice').doc(docId).update(Object.assign({status:'ativo',dataAtivacao,etapaDesde:Date.now(),atualizadoEm:Date.now(),historico:novoHistoricoBackoffice(docId,texto)},_extraAtivacao));
 
     // A proposta só vira "Ganha" quando o pedido é ativado.
     try{
@@ -2957,37 +3361,6 @@ async function excluirBackoffice(docId){
 }
 window.excluirBackoffice=excluirBackoffice;
 
-function exportarTodosPedidosBackoffice(){
-  const lista=getBackoffice();
-  if(lista.length===0){showNotif('Nenhum pedido encontrado.',true);return;}
-
-  carregarSheetJS(function(){
-    const nomeConsultor=function(p){return USERS[p.consultor]?USERS[p.consultor].nome:(p.consultor||'—');};
-
-    const headers=['Razão Social','CNPJ','Responsável','Telefone','Status','Protocolo TIM','Consultor','Data Ativação','Produtos','Qtd. Linhas','Valor Total (R$)'];
-    const linhasDados=lista.map(function(p){
-      const tot=totaisProdutosBackoffice(p);
-      const produtosTxt=(p.produtos||[]).map(function(pr){
-        return (pr.nome||'?')+' (x'+(pr.quantidade||0)+' @ R$'+(parseFloat(pr.valor)||0).toFixed(2)+')';
-      }).join('; ');
-      const dataAtivFmt=p.dataAtivacao?new Date(p.dataAtivacao+'T12:00').toLocaleDateString('pt-BR'):'';
-      return[p.razao||'',p.cnpj||'',p.responsavel||'',p.telefone||'',nomeEtapaBackoffice(p.status),p.protocolo||'',nomeConsultor(p),dataAtivFmt,produtosTxt,tot.qtd,tot.valor];
-    });
-    const ws=XLSX.utils.aoa_to_sheet([headers].concat(linhasDados));
-    ws['!cols']=[{wch:28},{wch:18},{wch:20},{wch:16},{wch:26},{wch:16},{wch:16},{wch:14},{wch:45},{wch:11},{wch:15}];
-    const ultimaLinha=linhasDados.length+1;
-    ws['!autofilter']={ref:'A1:K'+ultimaLinha};
-
-    const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,ws,'Todos os pedidos');
-
-    const nomeArq='Todos_Pedidos_Backoffice_'+new Date().toISOString().slice(0,10)+'.xlsx';
-    XLSX.writeFile(wb,nomeArq);
-    showNotif('Planilha com todos os pedidos exportada!');
-  });
-}
-window.exportarTodosPedidosBackoffice=exportarTodosPedidosBackoffice;
-
 function abrirModalGerarContrato(docId){
   const p=backofficeLista.find(function(x){return x._docId===docId;});
   if(!p)return;
@@ -2996,7 +3369,7 @@ function abrirModalGerarContrato(docId){
   const cd=p.contratoDados||null;
   const produtos=(p.produtos&&p.produtos.length)?p.produtos:[{nome:'',quantidade:''}];
   document.getElementById('gc-acessos-lista').innerHTML=produtos.map(function(pr,i){
-    const qtd=pr.quantidade||0;
+    const qtd=qtdFaturavel(pr);
     const numerosSalvos=(cd&&cd.acessosPorProduto&&cd.acessosPorProduto[i])||'';
     return '<div style="margin-bottom:8px;">'
       +'<div style="font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:2px;">'+(pr.nome||'(plano não informado)')+(qtd?' — '+qtd+' linha'+(qtd==1?'':'s'):'')+'</div>'
@@ -3031,7 +3404,7 @@ function atualizarPreviewContrato(){
   if(!p)return;
   const tot=totaisProdutosBackoffice(p);
   const fastChip=document.getElementById('gc-fast-chip').checked;
-  const valorChip=fastChip?0:7*tot.qtd;
+  const valorChip=fastChip?0:7*tot.acessos;
   document.getElementById('gc-valor-total-preview').textContent='R$ '+tot.valor.toLocaleString('pt-BR',{minimumFractionDigits:2});
   document.getElementById('gc-valor-chip-preview').textContent='R$ '+valorChip.toLocaleString('pt-BR',{minimumFractionDigits:2});
 }
@@ -3079,7 +3452,7 @@ function gerarContratoDocx(){
   document.querySelectorAll('#gc-acessos-lista textarea').forEach(function(ta){
     const idx=parseInt(ta.dataset.produtoIdx);
     const numeros=ta.value.split(/[\n,]/).map(function(s){return s.trim();}).filter(Boolean).join(', ');
-    if(numeros)gruposAcessos.push((produtos[idx].nome||'Plano')+(produtos[idx].quantidade?' ('+produtos[idx].quantidade+'x)':'')+': '+numeros);
+    if(numeros)gruposAcessos.push((produtos[idx].nome||'Plano')+(qtdFaturavel(produtos[idx])?' ('+qtdFaturavel(produtos[idx])+'x)':'')+': '+numeros);
   });
   const plano=produtos.map(function(pr){return pr.nome;}).filter(Boolean).join(', ');
   const acessos=gruposAcessos.join('; ');
@@ -3087,7 +3460,7 @@ function gerarContratoDocx(){
 
   const tot=totaisProdutosBackoffice(p);
   const fastChip=document.getElementById('gc-fast-chip').checked;
-  const valorChip=fastChip?0:7*tot.qtd;
+  const valorChip=fastChip?0:7*tot.acessos;
   const valorTotalFmt=tot.valor.toLocaleString('pt-BR',{minimumFractionDigits:2});
   const valorChipFmt=valorChip.toLocaleString('pt-BR',{minimumFractionDigits:2});
   const dataAssinaturaVal=document.getElementById('gc-data-assinatura').value;
@@ -4924,7 +5297,7 @@ function ligarBuscaCNPJ(cnpjId,mapa){
       var preenchidos=[];
       Object.keys(mapa).forEach(function(campo){
         var alvo=document.getElementById(mapa[campo]);if(!alvo||alvo.value)return;
-        var v=campo==='telefone'?(d.telefones[0]||''):campo==='email'?d.email:campo==='responsavel'?d.responsavel:d.razao;
+        var v=campo==='cep'?fmtCEP(d.cep):campo==='telefone'?(d.telefones[0]||''):campo==='email'?d.email:campo==='responsavel'?d.responsavel:d.razao;
         if(v){alvo.value=v;preenchidos.push(campo);}
       });
       st.className='cnpj-ok';
@@ -4956,7 +5329,7 @@ function renderHistoricoCNPJ(raw){
   if(h.pedidos.length){
     out+='<div class="cn-sub">Pedidos no Backoffice</div>'+h.pedidos.map(function(p){
       var tot=totaisProdutosBackoffice(p);
-      var prods=(p.produtos||[]).filter(Boolean).map(function(x){return escHtml(x.nome)+' ('+(x.quantidade||0)+'x)';}).join(', ')||'—';
+      var prods=(p.produtos||[]).filter(Boolean).map(function(x){return escHtml(x.nome||x.tipoPedido||'Plano')+' ('+qtdFaturavel(x)+'x)';}).join(', ')||'—';
       return '<div class="cn-linha"><div><b>'+escHtml(nomeEtapaBackoffice(p.status))+'</b>'+(p.dataAtivacao?' · ativado em '+fmtDataBR(p.dataAtivacao):'')+'<div class="cn-mut">'+prods+'</div></div><div class="cn-dir">'+tot.qtd+' linhas<div class="cn-mut">'+escHtml(nomeConsultorCRM(p.consultor))+'</div></div></div>';
     }).join('');
   }
@@ -5514,6 +5887,55 @@ window.migracoes.ajuda=function(){
   ].join('\n'));
 };
 
+// Preenche nos pedidos antigos: ID Pedido por linha (na ordem de criação), Tipo de Pedido, data de entrada e Fast Chip.
+// Sem {gravar:true} só mostra o que faria.
+window.migracoes.pedidos=async function(opts){
+  if(currentUser!=='master'){console.warn('Migração: entre como master.');return null;}
+  const gravar=!!(opts&&opts.gravar);
+  const snap=await db.collection('backoffice').get();
+  const docs=snap.docs.map(function(d){return{id:d.id,d:d.data()};}).sort(function(a,b){return(a.d.criadoEm||0)-(b.d.criadoEm||0);});
+  const LEGADO={'Novo':'NOVO','Portado':'PORTABILIDADE','Renovação':'RENOVAÇÃO','Plano':''};
+  const CONTRATO={'Novo':'NOVO','Portabilidade':'PORTABILIDADE','Renegociação/Aditivo':'RENEGOCIAÇÃO'};
+  const plano={},semId={};
+  docs.forEach(function(x){
+    const d=x.d,ano=new Date(d.criadoEm||Date.now()).getFullYear();
+    const tipoCard=(d.checklist&&d.checklist.tipo)||CONTRATO[d.contratoDados&&d.contratoDados.tipoContratacao]||'';
+    const fast=!!((d.contratoDados&&d.contratoDados.fastChip)||(d.checklist&&d.checklist.fastChip));
+    const antes=(d.produtos&&d.produtos.length)?d.produtos:[{}];
+    const produtos=antes.map(function(pr){
+      const n=Object.assign({},pr);
+      if(Object.prototype.hasOwnProperty.call(LEGADO,n.nome)){if(!n.tipoPedido&&LEGADO[n.nome])n.tipoPedido=LEGADO[n.nome];n.nome='';}
+      if(!n.tipoPedido&&tipoCard)n.tipoPedido=tipoCard;
+      if(fast&&(n.fastChip===undefined||n.fastChip===''))n.fastChip=qtdFaturavel(n);
+      if(!n.idPedido)(semId[ano]=semId[ano]||[]).push(n);
+      return n;
+    });
+    plano[x.id]={produtos:produtos,antes:d.produtos||[],dataEntrada:d.dataEntrada||(d.criadoEm?dateStr(new Date(d.criadoEm)):'')};
+  });
+  for(const ano of Object.keys(semId)){
+    const lista=semId[ano];
+    let ids;
+    if(gravar)ids=await reservarIdsPedido(lista.length,ano);
+    else{
+      let ultimo=0;
+      try{const sn=await db.collection('contadores').doc('pedidos_'+ano).get();if(sn.exists)ultimo=sn.data().ultimo||0;}catch(e){}
+      ids=lista.map(function(_,i){return formatarIdPedido(ano,ultimo+i+1);});
+    }
+    lista.forEach(function(n,i){n.idPedido=ids[i];});
+    console.log('[pedidos] '+ano+': '+lista.length+' linha(s) recebem ID ('+ids[0]+' a '+ids[ids.length-1]+')');
+  }
+  return _migrarColecao('pedidos','backoffice',function(d,id){
+    const x=plano[id];if(!x)return null;
+    const novo={};
+    if(JSON.stringify(x.produtos)!==JSON.stringify(d.produtos||[])){
+      novo.produtos=x.produtos;
+      novo.idsPedido=Array.from(new Set((d.idsPedido||[]).concat(x.produtos.map(function(p){return p.idPedido;}).filter(Boolean))));
+    }
+    if(!d.dataEntrada&&x.dataEntrada)novo.dataEntrada=x.dataEntrada;
+    return Object.keys(novo).length?{novo:novo}:null;
+  },opts);
+};
+
 // ===== Confirmação própria (substitui confirm()) e toast com "Desfazer" =====
 let _confirmarResolve=null;
 function confirmarAcao(o){
@@ -6023,7 +6445,8 @@ window.fecharModal=fecharModal;
 
 ligarBuscaCNPJ('p-cnpj',{razao:'p-razao',responsavel:'p-responsavel',telefone:'p-telefone'});
 
-ligarBuscaCNPJ('bo-cnpj',{razao:'bo-razao',responsavel:'bo-responsavel',telefone:'bo-telefone'});
+ligarBuscaCNPJ('bo-cnpj',{razao:'bo-razao',responsavel:'bo-responsavel',telefone:'bo-telefone',cep:'bo-cep'});
+document.getElementById('bo-cep').addEventListener('input',function(){this.value=fmtCEP(this.value);});
 document.getElementById('bo-busca').addEventListener('input',function(){if(currentTab==='backoffice')renderBackoffice();});
 document.getElementById('bo-filtro-mes').addEventListener('change',function(){if(currentTab==='backoffice')renderBackoffice();});
 document.getElementById('gc-fast-chip').addEventListener('change',atualizarPreviewContrato);

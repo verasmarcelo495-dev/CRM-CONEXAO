@@ -85,13 +85,52 @@ service cloud.firestore {
     // os pedidos dele (campo "consultor") e pode criar o pedido ao enviar do Pipeline
     // para "Gerar contrato". Alterar/excluir: só quem tem acesso ao Backoffice, e um
     // pedido já "ativo" só o master pode mexer (mesma regra da tela).
+    // Travas do pedido, conferidas também aqui (o CRM é um site estático e público).
+    // P2B/Ordem obrigatório para ENTRAR da "Análise antifraude" em diante; Data de Ativação para virar "ativo".
+    function travasPedido() {
+      let novo = request.resource.data;
+      return (novo.status == resource.data.status
+          || !(novo.status in ['antifraude', 'aguard_doc_credito', 'credito', 'preativacao', 'faturamento',
+                               'logistica', 'aguard_portabilidade', 'ativo'])
+          || novo.get('p2b', '') != '')
+        && (novo.status != 'ativo' || resource.data.status == 'ativo' || novo.get('dataAtivacao', '') != '');
+    }
+
+    // IDs de pedido (PED-AAAA-NNNN) já usados pelo card nunca são tirados nem trocados.
+    function idsPreservados() {
+      return request.resource.data.get('idsPedido', []).hasAll(resource.data.get('idsPedido', []));
+    }
+
     match /backoffice/{docId} {
       allow read: if souBackoffice()
         || (registrado() && resource.data.consultor == minhaChave());
+      // O consultor só cria pedido na primeira fila (ao enviar do Pipeline).
       allow create: if souBackoffice()
-        || (registrado() && request.resource.data.consultor == minhaChave());
-      allow update, delete: if souMaster()
+        || (registrado() && request.resource.data.consultor == minhaChave()
+            && request.resource.data.status == 'gerar_contrato');
+      allow update: if souMaster()
+        || (souBackoffice() && resource.data.status != 'ativo' && travasPedido() && idsPreservados());
+      allow delete: if souMaster()
         || (souBackoffice() && resource.data.status != 'ativo');
+    }
+
+    // Contador dos IDs de pedido: só anda para a frente, e ninguém apaga.
+    match /contadores/{nome} {
+      allow read: if registrado();
+      allow create: if registrado() && request.resource.data.ultimo is int;
+      allow update: if registrado() && request.resource.data.ultimo is int
+        && request.resource.data.ultimo > resource.data.ultimo;
+    }
+
+    // Comissão é preenchida à mão pelo gestor: só o master lê e grava.
+    match /comissoes/{docId} {
+      allow read, write: if souMaster();
+    }
+
+    // Listas fechadas dos pedidos (consultor sistema, supervisor, BKO, sede etc.).
+    match /config/listas {
+      allow read: if registrado();
+      allow write: if souMaster();
     }
 
     // Documentos anexados ao cliente (RG, contrato social etc.). "anexos" guarda os dados do arquivo e
