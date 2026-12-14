@@ -630,7 +630,6 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
     <div id="view-backoffice" style="display:none;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px;">
         <input type="text" id="bo-busca" placeholder="Buscar por CNPJ ou razão social..." style="flex:1;min-width:200px;max-width:300px;"/>
-        <button class="btn" id="bo-btn-fechamento" style="display:none;" onclick="abrirModalFechamentoBackoffice()"><i class="ti ti-file-spreadsheet"></i> Exportar fechamento</button>
         <button class="btn" onclick="exportarTodosPedidosBackoffice()"><i class="ti ti-table-export"></i> Exportar todos os pedidos</button>
         <button class="btn btn-verde" id="bo-btn-novo" onclick="abrirModalBackoffice()"><i class="ti ti-plus"></i> Novo pedido</button>
       </div>
@@ -1157,28 +1156,6 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
     <div class="modal-footer">
       <button class="btn" onclick="fecharModal('modal-ativacao-bo')">Cancelar</button>
       <button class="btn btn-primary" onclick="confirmarAtivacaoBackoffice()"><i class="ti ti-check"></i> Confirmar ativação</button>
-    </div>
-  </div>
-</div>
-
-<!-- MODAL FECHAMENTO BACKOFFICE (EXPORTAR PLANILHA DE COMISSÃO) -->
-<div class="modal-bg" id="modal-fechamento-bo">
-  <div class="modal" style="max-width:420px;">
-    <h3><i class="ti ti-file-spreadsheet"></i> Exportar fechamento</h3>
-    <div style="background:var(--blue-bg);border-radius:var(--radius);padding:10px 14px;font-size:13px;color:var(--blue-ink);margin-bottom:1rem;">
-      <i class="ti ti-info-circle"></i> Gera uma planilha com os pedidos ativos, com uma aba separada para você preencher o fator de comissão de cada consultor.
-    </div>
-    <div class="form-group">
-      <label class="form-label">Mês de ativação</label>
-      <select id="fc-filtro-mes"><option value="">Mês atual</option></select>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Consultor</label>
-      <select id="fc-filtro-consultor"><option value="">Todos os consultores</option></select>
-    </div>
-    <div class="modal-footer">
-      <button class="btn" onclick="fecharModal('modal-fechamento-bo')">Cancelar</button>
-      <button class="btn btn-primary" onclick="gerarFechamentoBackoffice()"><i class="ti ti-download"></i> Gerar planilha</button>
     </div>
   </div>
 </div>
@@ -2618,8 +2595,6 @@ function renderBackoffice(){
   const podeMover=podeMoverBackoffice();
   const btnNovo=document.getElementById('bo-btn-novo');
   if(btnNovo)btnNovo.style.display=podeMover?'':'none';
-  const btnFechamento=document.getElementById('bo-btn-fechamento');
-  if(btnFechamento)btnFechamento.style.display=currentUser==='master'?'':'none';
 
   const nomeConsultor=function(p){return(USERS[p.consultor]&&USERS[p.consultor].nome)?USERS[p.consultor].nome:'';};
   const totaisProdutos=totaisProdutosBackoffice;
@@ -2981,94 +2956,6 @@ async function excluirBackoffice(docId){
   }catch(e){showNotif('Erro ao excluir.',true);}
 }
 window.excluirBackoffice=excluirBackoffice;
-
-function abrirModalFechamentoBackoffice(){
-  if(currentUser!=='master')return;
-  const todosAtivos=backofficeLista.filter(function(p){return p.status==='ativo';});
-  const mesAtual=mesAtualChaveBO();
-
-  const selMes=document.getElementById('fc-filtro-mes');
-  const mesesExistentes={};
-  todosAtivos.forEach(function(p){
-    const chave=mesChaveBO(p.dataAtivacao);
-    if(!chave||chave===mesAtual)return;
-    const partes=chave.split('-');
-    mesesExistentes[chave]=MESES_NOMES_BO[parseInt(partes[1])-1]+'/'+partes[0];
-  });
-  const chavesOrdenadas=Object.keys(mesesExistentes).sort().reverse();
-  selMes.innerHTML='<option value="">Mês atual</option>'
-    +chavesOrdenadas.map(function(c){return '<option value="'+c+'">'+mesesExistentes[c]+'</option>';}).join('')
-    +'<option value="todos">Todos os meses</option>';
-
-  const selConsultor=document.getElementById('fc-filtro-consultor');
-  const consultoresComAtivo=Array.from(new Set(todosAtivos.map(function(p){return p.consultor;}).filter(Boolean)));
-  selConsultor.innerHTML='<option value="">Todos os consultores</option>'
-    +consultoresComAtivo.map(function(k){return '<option value="'+k+'">'+(USERS[k]?rotuloConsultor(k):k)+'</option>';}).join('');
-
-  document.getElementById('modal-fechamento-bo').classList.add('open');
-}
-window.abrirModalFechamentoBackoffice=abrirModalFechamentoBackoffice;
-
-function gerarFechamentoBackoffice(){
-  if(currentUser!=='master')return;
-  const filtroMes=document.getElementById('fc-filtro-mes').value;
-  const filtroConsultor=document.getElementById('fc-filtro-consultor').value;
-  const mesAtual=mesAtualChaveBO();
-
-  let lista=backofficeLista.filter(function(p){return p.status==='ativo';});
-  if(filtroMes!=='todos'){
-    const chaveAlvo=filtroMes||mesAtual;
-    lista=lista.filter(function(p){return mesChaveBO(p.dataAtivacao)===chaveAlvo;});
-  }
-  if(filtroConsultor)lista=lista.filter(function(p){return p.consultor===filtroConsultor;});
-
-  if(lista.length===0){showNotif('Nenhum pedido ativo encontrado para esse filtro.',true);return;}
-
-  carregarSheetJS(function(){
-    const nomeConsultor=function(p){return USERS[p.consultor]?USERS[p.consultor].nome:(p.consultor||'—');};
-
-    // ===== Aba "Fatores de Comissão": um campo editável por consultor, preenchido pelo master no Excel =====
-    const consultoresDistintos=Array.from(new Set(lista.map(function(p){return nomeConsultor(p);})));
-    const fatoresLinhas=[['Consultor','Fator de comissão (%)']].concat(
-      consultoresDistintos.map(function(nome){return[nome,0];})
-    );
-    const wsFatores=XLSX.utils.aoa_to_sheet(fatoresLinhas);
-    wsFatores['!cols']=[{wch:26},{wch:22}];
-
-    // ===== Aba "Fechamento": dados completos da empresa e do pedido, com fórmulas ligadas à aba de fatores =====
-    const headers=['Razão Social','CNPJ','Responsável','Telefone','Protocolo TIM','Consultor','Data Ativação','Produtos','Qtd. Linhas','Valor Total (R$)','Fator Comissão (%)','Comissão (R$)'];
-    const linhasDados=lista.map(function(p){
-      const tot=totaisProdutosBackoffice(p);
-      const produtosTxt=(p.produtos||[]).map(function(pr){
-        return (pr.nome||'?')+' (x'+(pr.quantidade||0)+' @ R$'+(parseFloat(pr.valor)||0).toFixed(2)+')';
-      }).join('; ');
-      const dataAtivFmt=p.dataAtivacao?new Date(p.dataAtivacao+'T12:00').toLocaleDateString('pt-BR'):'';
-      return[p.razao||'',p.cnpj||'',p.responsavel||'',p.telefone||'',p.protocolo||'',nomeConsultor(p),dataAtivFmt,produtosTxt,tot.qtd,tot.valor,0,0];
-    });
-    const wsFechamento=XLSX.utils.aoa_to_sheet([headers].concat(linhasDados));
-    wsFechamento['!cols']=[{wch:28},{wch:18},{wch:20},{wch:16},{wch:16},{wch:16},{wch:14},{wch:45},{wch:11},{wch:15},{wch:16},{wch:14}];
-
-    // Fórmulas: Fator (col K) busca na aba Fatores pelo nome do consultor (col F); Comissão (col L) = Valor Total (col J) * Fator / 100
-    linhasDados.forEach(function(_,i){
-      const row=i+2; // linha 1 = cabeçalho
-      wsFechamento['K'+row]={t:'n',f:'IFERROR(VLOOKUP(F'+row+',Fatores!$A$2:$B$1000,2,FALSE),0)'};
-      wsFechamento['L'+row]={t:'n',f:'J'+row+'*K'+row+'/100'};
-    });
-    const ultimaLinha=linhasDados.length+1;
-    wsFechamento['!autofilter']={ref:'A1:L'+ultimaLinha};
-
-    const wb=XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb,wsFatores,'Fatores');
-    XLSX.utils.book_append_sheet(wb,wsFechamento,'Fechamento');
-
-    const sufixoMes=filtroMes==='todos'?'Todos':(filtroMes||mesAtual);
-    const nomeArq='Fechamento_Comissao_'+sufixoMes+'_'+new Date().toISOString().slice(0,10)+'.xlsx';
-    XLSX.writeFile(wb,nomeArq);
-    fecharModal('modal-fechamento-bo');
-    showNotif('Planilha de fechamento gerada!');
-  });
-}
-window.gerarFechamentoBackoffice=gerarFechamentoBackoffice;
 
 function exportarTodosPedidosBackoffice(){
   const lista=getBackoffice();
