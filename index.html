@@ -1193,13 +1193,13 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
 <div class="modal-bg" id="modal-exportar-pedidos">
   <div class="modal" style="max-width:460px;">
     <h3><i class="ti ti-table-export"></i> Exportar planilha de pedidos</h3>
-    <div class="form-group"><label class="form-label" for="ex-campo">Período pela</label><select id="ex-campo"><option value="entrada">Data de entrada</option><option value="ativacao">Data de ativação</option></select></div>
+    <div class="form-group"><label class="form-label" for="ex-campo">Período pela</label><select id="ex-campo" onchange="atualizarDicaExportacao()"><option value="entrada">Data de entrada</option><option value="ativacao">Data de ativação</option></select></div>
     <div class="grid-2">
-      <div class="form-group"><label class="form-label" for="ex-de">De</label><input type="date" id="ex-de"/></div>
-      <div class="form-group"><label class="form-label" for="ex-ate">Até</label><input type="date" id="ex-ate"/></div>
+      <div class="form-group"><label class="form-label" for="ex-de">De</label><input type="date" id="ex-de" onchange="atualizarDicaExportacao()"/></div>
+      <div class="form-group"><label class="form-label" for="ex-ate">Até</label><input type="date" id="ex-ate" onchange="atualizarDicaExportacao()"/></div>
     </div>
     <div class="form-group"><label class="form-label" for="ex-status">Status</label><select id="ex-status"></select></div>
-    <div style="font-size:12px;color:var(--ink-3);">Sem datas, exporta todos os períodos. Cada plano do pedido vira uma linha.</div>
+    <div id="ex-dica" style="font-size:12px;color:var(--ink-3);"></div>
     <div class="modal-footer">
       <button class="btn" onclick="fecharModal('modal-exportar-pedidos')">Cancelar</button>
       <button class="btn btn-primary" onclick="exportarPedidos()"><i class="ti ti-download"></i> Gerar planilha</button>
@@ -2789,12 +2789,22 @@ function montarPlanilhaPedidos(lista){
   XLSX.utils.book_append_sheet(wb,ws,'PEDIDOS');
   return{wb:wb,linhas:n-1,semId:semId};
 }
+function atualizarDicaExportacao(){
+  const campo=document.getElementById('ex-campo').value;
+  const comData=document.getElementById('ex-de').value||document.getElementById('ex-ate').value;
+  const dica=document.getElementById('ex-dica');
+  dica.style.color=(campo==='ativacao'&&comData)?'var(--amber-ink)':'var(--ink-3)';
+  dica.textContent=(campo==='ativacao'&&comData)
+    ?'Atenção: pela data de ativação, só saem os pedidos já ativados. Pedidos ainda nas filas não têm essa data e ficam de fora.'
+    :'Sem datas, saem todos os pedidos. Cada plano do pedido vira uma linha.';
+}
 function abrirModalExportarPedidos(){
   const todas=ETAPAS_BACKOFFICE.concat([ETAPA_ATIVO_BACKOFFICE,ETAPA_CANCELADO_BACKOFFICE]);
   document.getElementById('ex-status').innerHTML='<option value="">Todos os status</option>'+todas.map(function(e){return '<option value="'+e.id+'">'+e.nome+'</option>';}).join('');
+  atualizarDicaExportacao();
   document.getElementById('modal-exportar-pedidos').classList.add('open');
 }
-window.abrirModalExportarPedidos=abrirModalExportarPedidos;
+window.abrirModalExportarPedidos=abrirModalExportarPedidos;window.atualizarDicaExportacao=atualizarDicaExportacao;
 function exportarPedidos(){
   const v=function(id){return document.getElementById(id).value;};
   const lista=filtrarPedidosExportacao(getBackoffice(),{campo:v('ex-campo'),de:v('ex-de'),ate:v('ex-ate'),status:v('ex-status')});
@@ -2803,7 +2813,8 @@ function exportarPedidos(){
     const r=montarPlanilhaPedidos(lista);
     XLSX.writeFile(r.wb,'PEDIDOS_M3_'+dateStr(new Date())+'.xlsx');
     fecharModal('modal-exportar-pedidos');
-    showNotif('Planilha gerada: '+r.linhas+' linha(s).'+(r.semId?' '+r.semId+' ainda sem ID Pedido.':''),!!r.semId);
+    const total=getBackoffice().length,fora=total-lista.length;
+    showNotif('Planilha gerada: '+r.linhas+' linha(s) de '+lista.length+' pedido(s).'+(fora?' '+fora+' ficaram fora do filtro.':'')+(r.semId?' '+r.semId+' ainda sem ID Pedido.':''),!!(r.semId||fora));
   });
 }
 window.exportarPedidos=exportarPedidos;
