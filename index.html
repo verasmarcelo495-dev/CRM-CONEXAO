@@ -790,6 +790,17 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
         </div>
         <button class="btn btn-azul" onclick="exportarRelatorioExcel()"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button>
       </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:1.5rem;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:.75rem;">
+          <div style="font-size:13px;font-weight:500;"><i class="ti ti-truck-delivery"></i> Pedidos em acompanhamento</div>
+          <div style="font-size:11px;color:var(--ink-3);">Aguardando assinatura e Em andamento mostram a situação de agora. Ativos e Cancelados seguem o período escolhido (pela data de ativação).</div>
+        </div>
+        <div class="grid-4" id="met-ped-cards" style="margin-bottom:1rem;"></div>
+        <div class="grid-2">
+          <div><div style="font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Por fila (agora)</div><div id="met-ped-filas"></div></div>
+          <div id="met-ped-consultores-box"><div style="font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Por consultor</div><div id="met-ped-consultores"></div></div>
+        </div>
+      </div>
       <div class="grid-5" style="margin-bottom:1.5rem;" id="met-stats"></div>
       <div class="grid-2" style="margin-bottom:1.5rem;">
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;"><div style="font-size:13px;font-weight:500;margin-bottom:1rem;">Funil de conversão</div><div id="met-funil"></div></div>
@@ -2848,6 +2859,7 @@ function iniciarSyncBackoffice(){
       if(!veTudoBackoffice())backofficeLista.sort(function(a,b){return(b.criadoEm||0)-(a.criadoEm||0);});
       if(currentTab==='backoffice')renderBackoffice();
       else if(currentTab==='pipeline')renderPipeline();
+      else if(currentTab==='metricas')renderMetricas();
     },function(err){console.error(err);});
   }catch(e){}
 }
@@ -4445,9 +4457,75 @@ function periodoMetricas(todas){
   }
   return{ini:ini?+ini:null,fim:fim?+fim:null,meses:meses};
 }
+// Pedidos do Acompanhamento: antes da assinatura (Gerar contrato + Aguardando assinatura), em andamento (demais filas),
+// ativos e cancelados. Os dois primeiros são a situação de agora; ativos/cancelados seguem o período.
+const FILAS_ASSINATURA=['gerar_contrato','aguard_assinatura'];
+function renderMetricasPedidos(per){
+  const cardsEl=document.getElementById('met-ped-cards');
+  if(!cardsEl)return;
+  const todos=getBackoffice();
+  const dentro=function(ts){return(per.ini===null||ts>=per.ini)&&(per.fim===null||ts<per.fim);};
+  const tsAtivacao=function(p){return p.dataAtivacao?toDate(p.dataAtivacao).getTime():(p.etapaDesde||p.atualizadoEm||0);};
+  const grupoDe=function(p){
+    if(p.status==='ativo')return dentro(tsAtivacao(p))?'ativo':null;
+    if(p.status==='cancelado')return dentro(p.etapaDesde||p.atualizadoEm||0)?'cancelado':null;
+    return FILAS_ASSINATURA.indexOf(p.status)>=0?'assinatura':'andamento';
+  };
+  const GRUPOS=[
+    {id:'assinatura',nome:'Aguardando assinatura',cor:'#2fa8a0',dica:'Gerar contrato + Aguardando assinatura'},
+    {id:'andamento',nome:'Em andamento',cor:'#378ADD',dica:'De Pendente input até Aguardando portabilidade'},
+    {id:'ativo',nome:'Ativos',cor:'#1D9E75',dica:'Ativados no período'},
+    {id:'cancelado',nome:'Cancelados / Reprovados',cor:'#E24B4A',dica:'Cancelados no período'}
+  ];
+  const tot={};GRUPOS.forEach(function(g){tot[g.id]={n:0,linhas:0,receita:0,parados:0};});
+  todos.forEach(function(p){
+    const g=grupoDe(p);if(!g)return;
+    const t=totaisProdutosBackoffice(p);
+    tot[g].n++;tot[g].linhas+=t.qtd;tot[g].receita+=t.valor;
+    if((g==='assinatura'||g==='andamento')&&diasNaEtapa(p)>PREFS.slaAmarelo)tot[g].parados++;
+  });
+  cardsEl.innerHTML=GRUPOS.map(function(g){
+    const x=tot[g.id];
+    return '<div style="background:var(--surface-2);border-radius:8px;padding:.85rem 1rem;border-left:4px solid '+g.cor+';">'
+      +'<div style="font-size:11px;color:var(--ink-3);">'+g.nome+'</div>'
+      +'<div style="font-size:24px;font-weight:600;">'+x.n+'</div>'
+      +'<div style="font-size:11px;color:var(--ink-2);">'+x.linhas+' linha(s) · '+fmtMoeda(x.receita)+'</div>'
+      +(x.parados?'<div style="font-size:11px;color:var(--red-ink);margin-top:2px;">'+x.parados+' parado(s) há mais de '+PREFS.slaAmarelo+' dias</div>':'')
+      +'<div style="font-size:10px;color:var(--ink-3);margin-top:2px;">'+g.dica+'</div></div>';
+  }).join('');
+
+  // Por fila (agora)
+  const porFila=ETAPAS_BACKOFFICE.map(function(e){return{nome:e.nome,cor:e.cor,n:todos.filter(function(p){return p.status===e.id;}).length};});
+  const maxFila=Math.max(1,Math.max.apply(null,porFila.map(function(f){return f.n;})));
+  document.getElementById('met-ped-filas').innerHTML=porFila.map(function(f){
+    return '<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-bottom:3px;"><span>'+f.nome+'</span><span style="font-weight:500;color:var(--ink);">'+f.n+'</span></div><div class="funil-bar"><div class="funil-fill" style="width:'+Math.round(f.n/maxFila*100)+'%;background:'+f.cor+';"></div></div></div>';
+  }).join('');
+
+  // Por consultor (só quem vê todos os pedidos)
+  const boxCons=document.getElementById('met-ped-consultores-box');
+  if(boxCons)boxCons.style.display=veTudoBackoffice()?'':'none';
+  if(veTudoBackoffice()){
+    const linhas={};
+    todos.forEach(function(p){
+      const g=grupoDe(p);if(!g||g==='cancelado')return;
+      const k=p.consultor||'';
+      const x=linhas[k]=linhas[k]||{assinatura:0,andamento:0,ativo:0,receita:0};
+      x[g]++;if(g==='ativo')x.receita+=totaisProdutosBackoffice(p).valor;
+    });
+    const chaves=Object.keys(linhas).sort(function(a,b){const A=linhas[a],B=linhas[b];return(B.assinatura+B.andamento+B.ativo)-(A.assinatura+A.andamento+A.ativo);});
+    document.getElementById('met-ped-consultores').innerHTML=chaves.length
+      ?'<div style="display:grid;grid-template-columns:1fr repeat(3,64px) 96px;gap:4px 8px;font-size:12px;align-items:center;">'
+        +'<div></div><div style="color:var(--ink-3);text-align:right;" title="Aguardando assinatura">Assin.</div><div style="color:var(--ink-3);text-align:right;" title="Em andamento">Andam.</div><div style="color:var(--ink-3);text-align:right;">Ativos</div><div style="color:var(--ink-3);text-align:right;">Receita ativa</div>'
+        +chaves.map(function(k){const x=linhas[k];return '<div style="font-weight:500;">'+escHtml(k?rotuloConsultor(k):'Sem consultor')+'</div><div style="text-align:right;">'+x.assinatura+'</div><div style="text-align:right;">'+x.andamento+'</div><div style="text-align:right;">'+x.ativo+'</div><div style="text-align:right;">'+fmtMoeda(x.receita)+'</div>';}).join('')
+        +'</div>'
+      :'<div class="empty">Nenhum pedido.</div>';
+  }
+}
+
 function renderMetricas(){
   const todasProp=getPropostas();
   const per=periodoMetricas(todasProp);
+  renderMetricasPedidos(per);
   document.getElementById('met-custom').style.display=document.getElementById('met-periodo').value==='custom'?'inline-flex':'none';
   const lista=todasProp.filter(function(p){const t=p.criadoEm||0;return(per.ini===null||t>=per.ini)&&(per.fim===null||t<per.fim);});
   const fechadas=lista.filter(p=>p.etapa===3);
