@@ -1088,7 +1088,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
       <div class="grid-2">
         <div class="form-group"><label class="form-label">CNPJ ou CPF</label><input type="text" id="ck-cnpj" placeholder="CNPJ ou CPF" maxlength="18"/></div>
         <div class="form-group"><label class="form-label">Tipo do pedido</label>
-          <select id="ck-tipo"><option value="NOVO">Novo</option><option value="PORTABILIDADE">Portabilidade</option><option value="RENOVAÇÃO">Renovação</option></select>
+          <select id="ck-tipo"></select>
         </div>
       </div>
 
@@ -2277,9 +2277,8 @@ async function transferirParaBackoffice(docId,checklistOverride){
   if(!p||p.backofficeId)return; // idempotente: já transferido, não duplica
   const linhas=parseFloat(p.linhas)||0, receita=parseFloat(p.receita)||0;
   const valorUnit=linhas?Math.round((receita/linhas)*100)/100:receita;
-  const tipoPedido=p.tipo==='portado'?'PORTABILIDADE':(p.tipo==='renovacao'?'RENOVAÇÃO':'NOVO');
-  const linha=linhaParaSalvar(novaLinhaPedido({tipoPedido:tipoPedido,quantidade:p.tipo==='renovacao'?0:(linhas||''),
-    qtdPortabilidade:p.tipo==='portado'?(linhas||''):'',qtdRenegociacao:p.tipo==='renovacao'?(linhas||''):'',valor:valorUnit}));
+  const tipoPedido=((checklistOverride||p.checklist||{}).tipo)||tipoPedidoDaProposta(p);
+  const linha=linhaParaSalvar(novaLinhaPedido(Object.assign({tipoPedido:tipoPedido,valor:valorUnit},qtdsPorTipoPedido(tipoPedido,linhas))));
   try{
     const idsPedido=await garantirIdsPedido([linha],[],Date.now());
     const boDoc=await db.collection('backoffice').add({
@@ -2635,6 +2634,20 @@ async function camposTrocaFila(p,novoStatus){
 }
 
 // ----- Formulário -----
+// Tipo de pedido padrão de uma proposta (campo "Tipo de cliente" dela).
+function tipoPedidoDaProposta(p){return p&&p.tipo==='portado'?'PORTABILIDADE':(p&&p.tipo==='renovacao'?'RENOVAÇÃO':'NOVO');}
+// Onde a quantidade de linhas cai, conforme o tipo: renovação/renegociação vai em "renegociação"; o resto em "acessos".
+function qtdsPorTipoPedido(tipo,n){
+  const reneg=/^(RENOVA|RENEGOCIA)/.test(tipo||'');
+  return{quantidade:reneg?0:(n||''),qtdRenegociacao:reneg?(n||''):'',qtdPortabilidade:/PORTABILIDADE/.test(tipo||'')?(n||''):''};
+}
+function preencherTipoPedidoChecklist(atual){
+  const sel=document.getElementById('ck-tipo');
+  const lista=(LISTAS.tipoPedido||[]).slice();
+  if(atual&&lista.indexOf(atual)<0)lista.push(atual);
+  sel.innerHTML=lista.map(function(v){return '<option value="'+escHtml(v)+'">'+escHtml(v)+'</option>';}).join('');
+  if(atual)sel.value=atual;
+}
 function fmtCEP(v){const d=String(v||'').replace(/\D/g,'').slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d;}
 function opcoesLista(valores,atual){
   const l=(valores||[]).slice();
@@ -3420,7 +3433,7 @@ function abrirModalGerarContrato(docId){
   }).join('');
   const ck=p.checklist||{};
   document.getElementById('gc-fast-chip').checked=!!((cd&&cd.fastChip)||(ck&&ck.fastChip));
-  const TIPO_CONTRATACAO_POR_CHECKLIST={NOVO:'Novo',PORTABILIDADE:'Portabilidade',RENOVAÇÃO:'Renegociação/Aditivo'};
+  const TIPO_CONTRATACAO_POR_CHECKLIST={NOVO:'Novo',PORTABILIDADE:'Portabilidade',RENOVAÇÃO:'Renegociação/Aditivo',RENEGOCIAÇÃO:'Renegociação/Aditivo','ADITIVO - NOVO':'Renegociação/Aditivo','ADITIVO - PORTABILIDADE':'Renegociação/Aditivo'};
   document.getElementById('gc-tipo-contratacao').value=(cd&&cd.tipoContratacao)||TIPO_CONTRATACAO_POR_CHECKLIST[ck.tipo]||'Novo';
   document.getElementById('gc-data-vencimento').value=(cd&&cd.dataVencimento)||ck.dataVencimento||'Dia 05';
   document.getElementById('gc-tipo-fatura').value=(cd&&cd.tipoFatura)||ck.tipoFatura||'Fatura Eletrônica';
@@ -5564,7 +5577,7 @@ function abrirChecklist(docId,fonte){
   document.getElementById('ck-cnpj').value=salvo.cnpj||p.cnpj||'';
   document.getElementById('ck-linhas').value=salvo.linhas||p.linhas||'';
   document.getElementById('ck-valor').value=valorParaInput(salvo.valor||p.receita);
-  document.getElementById('ck-tipo').value=salvo.tipo||(p.tipo==='portado'?'PORTABILIDADE':p.tipo==='renovacao'?'RENOVAÇÃO':'NOVO');
+  preencherTipoPedidoChecklist(salvo.tipo||tipoPedidoDaProposta(p));
   document.getElementById('ck-gestor').value=salvo.gestor||p.responsavel||'';
   document.getElementById('ck-gestor-cpf').value=salvo.gestorCpf||'';
   document.getElementById('ck-gestor-cel').value=salvo.gestorCel||p.telefone||'';
