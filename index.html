@@ -796,6 +796,11 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
           <div style="font-size:11px;color:var(--ink-3);">Aguardando assinatura e Em andamento mostram a situação de agora. Ativos e Cancelados seguem o período escolhido (pela data de ativação).</div>
         </div>
         <div class="grid-4" id="met-ped-cards" style="margin-bottom:1rem;"></div>
+        <div style="margin-bottom:1.25rem;">
+          <div style="font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">Por tipo de pedido</div>
+          <div style="font-size:11px;color:var(--ink-3);margin-bottom:8px;">Contado por plano: um pedido com planos de tipos diferentes aparece em cada um. Fibra é o plano com Tipo de venda FIBRA (ou "Fibra" no nome).</div>
+          <div style="overflow-x:auto;" id="met-ped-tipos"></div>
+        </div>
         <div class="grid-2">
           <div><div style="font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Por fila (agora)</div><div id="met-ped-filas"></div></div>
           <div id="met-ped-consultores-box"><div style="font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Por consultor</div><div id="met-ped-consultores"></div></div>
@@ -4472,6 +4477,14 @@ function periodoMetricas(todas){
 }
 // Pedidos do Acompanhamento: antes da assinatura (Gerar contrato + Aguardando assinatura), em andamento (demais filas),
 // ativos e cancelados. Os dois primeiros são a situação de agora; ativos/cancelados seguem o período.
+// Grupo de um plano nas métricas: fibra (vale primeiro, mesmo em renovação), renovação/renegociação, ou os demais
+// (novo, portabilidade e aditivo).
+function tipoMetricaLinha(pr){
+  if(pr.tipoVenda==='FIBRA'||(!pr.tipoVenda&&/fibra/i.test((pr.nome||'')+' '+(pr.pacote||''))))return 'fibra';
+  if(/^(RENOVA|RENEGOCIA)/i.test(pr.tipoPedido||''))return 'renovacao';
+  if(!pr.tipoPedido&&!numQtd(pr.quantidade)&&numQtd(pr.qtdRenegociacao))return 'renovacao';
+  return 'demais';
+}
 const FILAS_ASSINATURA=['gerar_contrato','aguard_assinatura'];
 function renderMetricasPedidos(per){
   const cardsEl=document.getElementById('met-ped-cards');
@@ -4506,6 +4519,32 @@ function renderMetricasPedidos(per){
       +(x.parados?'<div style="font-size:11px;color:var(--red-ink);margin-top:2px;">'+x.parados+' parado(s) há mais de '+PREFS.slaAmarelo+' dias</div>':'')
       +'<div style="font-size:10px;color:var(--ink-3);margin-top:2px;">'+g.dica+'</div></div>';
   }).join('');
+
+  // Por tipo de pedido (linhas e valor de cada plano; pedido conta uma vez em cada tipo que tiver)
+  const TIPOS_METRICA=[{id:'demais',nome:'Novo, Portabilidade e Aditivo'},{id:'fibra',nome:'Fibra'},{id:'renovacao',nome:'Renovação / Renegociação'}];
+  const porTipo={};
+  TIPOS_METRICA.forEach(function(t){porTipo[t.id]={};GRUPOS.forEach(function(g){porTipo[t.id][g.id]={n:0,linhas:0,receita:0};});});
+  todos.forEach(function(p){
+    const g=grupoDe(p);if(!g)return;
+    const contado={};
+    ((p.produtos&&p.produtos.length)?p.produtos:[{}]).forEach(function(pr){
+      const t=tipoMetricaLinha(pr),x=porTipo[t][g];
+      if(!contado[t]){contado[t]=true;x.n++;}
+      x.linhas+=qtdFaturavel(pr);x.receita+=receitaLinha(pr);
+    });
+  });
+  const celTipo='padding:8px 10px;border-top:1px solid var(--line);';
+  document.getElementById('met-ped-tipos').innerHTML='<table style="width:100%;min-width:560px;border-collapse:collapse;font-size:12px;">'
+    +'<tr style="color:var(--ink-3);"><th style="text-align:left;padding:0 10px 6px 0;font-weight:500;"></th>'
+    +GRUPOS.map(function(g){return '<th style="text-align:right;padding:0 10px 6px;font-weight:500;">'+g.nome+'</th>';}).join('')+'</tr>'
+    +TIPOS_METRICA.map(function(t){
+      return '<tr><td style="'+celTipo+'padding-left:0;font-weight:600;">'+t.nome+'</td>'
+        +GRUPOS.map(function(g){
+          const x=porTipo[t.id][g.id];
+          return '<td style="'+celTipo+'text-align:right;"><div style="font-size:16px;font-weight:600;color:'+(x.n?'var(--ink)':'var(--ink-3)')+';">'+x.n+'</div>'
+            +'<div style="font-size:11px;color:var(--ink-3);white-space:nowrap;">'+x.linhas+' linha(s) · '+fmtMoeda(Math.round(x.receita*100)/100)+'</div></td>';
+        }).join('')+'</tr>';
+    }).join('')+'</table>';
 
   // Por fila (agora)
   const porFila=ETAPAS_BACKOFFICE.map(function(e){return{nome:e.nome,cor:e.cor,n:todos.filter(function(p){return p.status===e.id;}).length};});
