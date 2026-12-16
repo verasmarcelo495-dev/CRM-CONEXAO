@@ -795,6 +795,14 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
           <div style="font-size:13px;font-weight:500;"><i class="ti ti-truck-delivery"></i> Pedidos em acompanhamento</div>
           <div style="font-size:11px;color:var(--ink-3);">Aguardando assinatura e Em andamento mostram a situação de agora. Ativos e Cancelados seguem o período escolhido (pela data de ativação).</div>
         </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:.9rem;">
+          <label id="met-ped-f-cons-box" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3);">Consultor
+            <select id="met-ped-f-cons" onchange="renderMetricas()" style="width:auto;min-width:180px;"></select></label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3);">Tipo de pedido
+            <select id="met-ped-f-tipo" onchange="renderMetricas()" style="width:auto;min-width:220px;">
+              <option value="">Todos os tipos</option><option value="demais">Novo, Portabilidade e Aditivo</option><option value="fibra">Fibra</option><option value="renovacao">Renovação / Renegociação</option>
+            </select></label>
+        </div>
         <div class="grid-4" id="met-ped-cards" style="margin-bottom:1rem;"></div>
         <div style="margin-bottom:1.25rem;">
           <div style="font-size:12px;font-weight:600;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">Por tipo de pedido</div>
@@ -4489,7 +4497,25 @@ const FILAS_ASSINATURA=['gerar_contrato','aguard_assinatura'];
 function renderMetricasPedidos(per){
   const cardsEl=document.getElementById('met-ped-cards');
   if(!cardsEl)return;
-  const todos=getBackoffice();
+  const base=getBackoffice();
+  // Filtro de consultor (só para quem vê todos os pedidos)
+  const selCons=document.getElementById('met-ped-f-cons');
+  document.getElementById('met-ped-f-cons-box').style.display=veTudoBackoffice()?'flex':'none';
+  const nomeCons=function(k){return k?rotuloConsultor(k):'Sem consultor';};
+  const chavesCons=Array.from(new Set(base.map(function(p){return p.consultor||'';})))
+    .sort(function(a,b){return nomeCons(a).localeCompare(nomeCons(b));});
+  const escolhido=selCons.value;
+  selCons.innerHTML='<option value="">Todos os consultores</option>'
+    +chavesCons.map(function(k){return '<option value="'+escHtml(k||'__sem__')+'">'+escHtml(nomeCons(k))+'</option>';}).join('');
+  selCons.value=escolhido;if(selCons.selectedIndex<0)selCons.value='';
+  const fCons=veTudoBackoffice()?selCons.value:'';
+  const fTipo=document.getElementById('met-ped-f-tipo').value;
+  // Com filtro de tipo, o pedido entra só com os planos daquele tipo (linhas e valor acompanham).
+  let todos=base.filter(function(p){return!fCons||(p.consultor||'__sem__')===fCons;});
+  if(fTipo)todos=todos.map(function(p){
+    const linhas=(p.produtos&&p.produtos.length)?p.produtos:[{}];
+    return Object.assign({},p,{produtos:linhas.filter(function(pr){return tipoMetricaLinha(pr)===fTipo;})});
+  }).filter(function(p){return p.produtos.length;});
   const dentro=function(ts){return(per.ini===null||ts>=per.ini)&&(per.fim===null||ts<per.fim);};
   const tsAtivacao=function(p){return p.dataAtivacao?toDate(p.dataAtivacao).getTime():(p.etapaDesde||p.atualizadoEm||0);};
   const grupoDe=function(p){
@@ -4523,6 +4549,7 @@ function renderMetricasPedidos(per){
   // Por tipo de pedido (linhas e valor de cada plano; pedido conta uma vez em cada tipo que tiver)
   const TIPOS_METRICA=[{id:'demais',nome:'Novo, Portabilidade e Aditivo'},{id:'fibra',nome:'Fibra'},{id:'renovacao',nome:'Renovação / Renegociação'}];
   const porTipo={};
+  const linhasTipo=TIPOS_METRICA.filter(function(t){return!fTipo||t.id===fTipo;});
   TIPOS_METRICA.forEach(function(t){porTipo[t.id]={};GRUPOS.forEach(function(g){porTipo[t.id][g.id]={n:0,linhas:0,receita:0};});});
   todos.forEach(function(p){
     const g=grupoDe(p);if(!g)return;
@@ -4537,7 +4564,7 @@ function renderMetricasPedidos(per){
   document.getElementById('met-ped-tipos').innerHTML='<table style="width:100%;min-width:560px;border-collapse:collapse;font-size:12px;">'
     +'<tr style="color:var(--ink-3);"><th style="text-align:left;padding:0 10px 6px 0;font-weight:500;"></th>'
     +GRUPOS.map(function(g){return '<th style="text-align:right;padding:0 10px 6px;font-weight:500;">'+g.nome+'</th>';}).join('')+'</tr>'
-    +TIPOS_METRICA.map(function(t){
+    +linhasTipo.map(function(t){
       return '<tr><td style="'+celTipo+'padding-left:0;font-weight:600;">'+t.nome+'</td>'
         +GRUPOS.map(function(g){
           const x=porTipo[t.id][g.id];
