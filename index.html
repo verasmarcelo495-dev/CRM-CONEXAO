@@ -1125,6 +1125,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
       </div>
 
       <div class="checklist-section">Representante Legal</div>
+      <div style="margin-bottom:10px;"><button type="button" class="btn-sm" onclick="copiarGestorParaRep()"><i class="ti ti-copy"></i> Copiar do gestor de conta</button></div>
       <div class="grid-2">
         <div class="form-group"><label class="form-label">Nome</label><input type="text" id="ck-rep"/></div>
         <div class="form-group"><label class="form-label">CPF</label><input type="text" id="ck-rep-cpf" placeholder="000.000.000-00" maxlength="14"/></div>
@@ -5740,6 +5741,16 @@ function abrirChecklist(docId,fonte){
 }
 window.abrirChecklist=abrirChecklist;
 
+// Representante legal = gestor de conta: copia o que estiver preenchido (o que o gestor não tem fica como está).
+function copiarGestorParaRep(){
+  let copiados=0;
+  [['ck-gestor','ck-rep'],['ck-gestor-cpf','ck-rep-cpf'],['ck-gestor-cel','ck-rep-cel'],['ck-gestor-fixo','ck-rep-fixo']].forEach(function(par){
+    const v=document.getElementById(par[0]).value.trim();
+    if(v){document.getElementById(par[1]).value=v;copiados++;}
+  });
+  if(!copiados){showNotif('Preencha primeiro os dados do gestor de conta.',true);document.getElementById('ck-gestor').focus();}
+}
+window.copiarGestorParaRep=copiarGestorParaRep;
 function fmtTelChecklist(t){if(!t)return'—';const d=t.replace(/\D/g,'');if(d.length===11)return'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7);if(d.length===10)return'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6);return t;}
 
 function montarTextoChecklist(d){
