@@ -102,6 +102,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
 .notif-ok{background:var(--green-bg);border:1px solid var(--ok);color:var(--green-ink);}
 .notif-warn{background:var(--amber-bg);border:1px solid #EF9F27;color:var(--amber-ink);}
 .avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:500;font-size:12px;flex-shrink:0;}
+.met-clic{cursor:pointer;}.met-clic:hover{filter:brightness(.95);text-decoration:underline;}.met-clic:focus-visible{outline:2px solid var(--ink-3);outline-offset:2px;}
 .modal-bg{display:none;position:fixed;inset:0;background:var(--overlay);z-index:100;align-items:flex-start;justify-content:center;padding-top:40px;overflow-y:auto;}
 .modal-bg.open{display:flex;}
 .modal{background:var(--surface);color:var(--ink);border-radius:14px;border:1px solid var(--line);padding:1.5rem;width:95%;max-width:580px;margin-bottom:40px;}
@@ -793,7 +794,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:1.5rem;">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:.75rem;">
           <div style="font-size:13px;font-weight:500;"><i class="ti ti-truck-delivery"></i> Pedidos em acompanhamento</div>
-          <div style="font-size:11px;color:var(--ink-3);">Aguardando assinatura e Em andamento mostram a situação de agora. Ativos e Cancelados seguem o período escolhido (pela data de ativação).</div>
+          <div style="font-size:11px;color:var(--ink-3);">Aguardando assinatura e Em andamento mostram a situação de agora. Ativos e Cancelados seguem o período escolhido (pela data de ativação). Clique em um número para ver os pedidos.</div>
         </div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:.9rem;">
           <label id="met-ped-f-cons-box" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3);">Consultor
@@ -834,6 +835,14 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
 </div><!-- /view-painel -->
 
 <!-- MODAL NOVA/EDITAR -->
+<div class="modal-bg" id="modal-met-lista">
+  <div class="modal" style="max-width:640px;">
+    <h3 id="met-lista-titulo"></h3>
+    <div id="met-lista-resumo" style="font-size:12px;color:var(--ink-3);margin:-.6rem 0 .75rem;"></div>
+    <div id="met-lista-itens" style="max-height:60vh;overflow-y:auto;"></div>
+    <div class="modal-footer"><button class="btn" onclick="fecharModal('modal-met-lista')">Fechar</button></div>
+  </div>
+</div>
 <div class="modal-bg" id="modal-proposta">
   <div class="modal">
     <h3 id="modal-titulo"><i class="ti ti-file-plus"></i> Nova proposta</h3>
@@ -4494,6 +4503,60 @@ function tipoMetricaLinha(pr){
   return 'demais';
 }
 const FILAS_ASSINATURA=['gerar_contrato','aguard_assinatura'];
+// Lista dos pedidos por trás de um número das métricas. _metPed guarda o último cálculo (já com os filtros).
+let _metPed=null,_metLista=null;
+function attrsLista(dados){
+  return Object.keys(dados).map(function(k){return ' data-'+k+'="'+escHtml(dados[k])+'"';}).join('')
+    +' role="button" tabindex="0" title="Ver pedidos" onclick="abrirListaMetrica(this)" onkeydown="if(event.key===\'Enter\')abrirListaMetrica(this)"';
+}
+function abrirListaMetrica(el){
+  _metLista=Object.assign({},el.dataset);
+  renderListaMetrica();
+  document.getElementById('modal-met-lista').classList.add('open');
+}
+function renderListaMetrica(){
+  const f=_metLista,m=_metPed;if(!f||!m)return;
+  const itens=[];
+  m.todos.forEach(function(p){
+    if(f.grupo&&m.grupoDe(p)!==f.grupo)return;
+    if(f.fila&&p.status!==f.fila)return;
+    if(f.cons&&(p.consultor||'__sem__')!==f.cons)return;
+    const todasLinhas=(p.produtos&&p.produtos.length)?p.produtos:[{}];
+    const linhas=f.tipo?todasLinhas.filter(function(pr){return tipoMetricaLinha(pr)===f.tipo;}):todasLinhas;
+    if(!linhas.length)return;
+    const t=totaisProdutosBackoffice({produtos:linhas});
+    itens.push({p:p,linhas:linhas,qtd:t.qtd,valor:t.valor});
+  });
+  itens.sort(function(a,b){
+    if(f.grupo==='ativo')return String(b.p.dataAtivacao||'').localeCompare(String(a.p.dataAtivacao||''));
+    return diasNaEtapa(b.p)-diasNaEtapa(a.p);
+  });
+  const nomeGrupo=f.grupo?m.grupos.filter(function(g){return g.id===f.grupo;})[0].nome:nomeEtapaBackoffice(f.fila);
+  const partes=[nomeGrupo];
+  if(f.tipo)partes.push(m.tipos.filter(function(t){return t.id===f.tipo;})[0].nome);
+  if(f.cons)partes.push(f.cons==='__sem__'?'Sem consultor':rotuloConsultor(f.cons));
+  document.getElementById('met-lista-titulo').textContent=partes.join(' · ');
+  const linhasTot=itens.reduce(function(s,x){return s+x.qtd;},0),valorTot=itens.reduce(function(s,x){return s+x.valor;},0);
+  document.getElementById('met-lista-resumo').textContent=itens.length+' pedido(s) · '+linhasTot+' linha(s) · '+fmtMoeda(Math.round(valorTot*100)/100);
+  const dataBR=function(d){return String(d||'').split('-').reverse().join('/');};
+  document.getElementById('met-lista-itens').innerHTML=itens.map(function(x){
+    const p=x.p;
+    const situacao=p.status==='ativo'?(p.dataAtivacao?'ativado em '+dataBR(p.dataAtivacao):'ativo')
+      :nomeEtapaBackoffice(p.status)+(p.status==='cancelado'?'':' há '+diasNaEtapa(p)+' dia(s)');
+    const planos=x.linhas.map(function(pr){return [pr.nome,pr.tipoPedido].filter(Boolean).join(' - ');}).filter(Boolean).join(', ');
+    const ids=x.linhas.map(function(pr){return pr.idPedido;}).filter(Boolean).join(', ');
+    return '<button type="button" data-id="'+escHtml(p._docId)+'" onclick="abrirPedidoDaLista(this.dataset.id)" style="display:block;width:100%;text-align:left;font:inherit;color:var(--ink);cursor:pointer;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin-bottom:6px;">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:600;"><span>'+escHtml(p.razao||'Sem nome')+'</span><span style="white-space:nowrap;">'+fmtMoeda(x.valor)+'</span></div>'
+      +'<div style="font-size:12px;color:var(--ink-2);">'+escHtml((p.consultor?rotuloConsultor(p.consultor):'Sem consultor')+' · '+situacao+' · '+x.qtd+' linha(s)')+'</div>'
+      +((planos||ids)?'<div style="font-size:11px;color:var(--ink-3);">'+escHtml([planos,ids].filter(Boolean).join(' · '))+'</div>':'')
+      +'</button>';
+  }).join('')||'<div class="empty">Nenhum pedido.</div>';
+}
+function abrirPedidoDaLista(id){
+  const b=backofficeLista.find(function(x){return x._docId===id;});
+  abrirModalBackoffice(id,!podeMoverBackoffice()||!!(b&&b.status==='ativo'&&currentUser!=='master'));
+}
+window.abrirListaMetrica=abrirListaMetrica;window.abrirPedidoDaLista=abrirPedidoDaLista;
 function renderMetricasPedidos(per){
   const cardsEl=document.getElementById('met-ped-cards');
   if(!cardsEl)return;
@@ -4538,7 +4601,7 @@ function renderMetricasPedidos(per){
   });
   cardsEl.innerHTML=GRUPOS.map(function(g){
     const x=tot[g.id];
-    return '<div style="background:var(--surface-2);border-radius:8px;padding:.85rem 1rem;border-left:4px solid '+g.cor+';">'
+    return '<div class="met-clic"'+attrsLista({grupo:g.id})+' style="background:var(--surface-2);border-radius:8px;padding:.85rem 1rem;border-left:4px solid '+g.cor+';">'
       +'<div style="font-size:11px;color:var(--ink-3);">'+g.nome+'</div>'
       +'<div style="font-size:24px;font-weight:600;">'+x.n+'</div>'
       +'<div style="font-size:11px;color:var(--ink-2);">'+x.linhas+' linha(s) · '+fmtMoeda(x.receita)+'</div>'
@@ -4568,16 +4631,19 @@ function renderMetricasPedidos(per){
       return '<tr><td style="'+celTipo+'padding-left:0;font-weight:600;">'+t.nome+'</td>'
         +GRUPOS.map(function(g){
           const x=porTipo[t.id][g.id];
-          return '<td style="'+celTipo+'text-align:right;"><div style="font-size:16px;font-weight:600;color:'+(x.n?'var(--ink)':'var(--ink-3)')+';">'+x.n+'</div>'
+          return '<td class="met-clic"'+attrsLista({grupo:g.id,tipo:t.id})+' style="'+celTipo+'text-align:right;"><div style="font-size:16px;font-weight:600;color:'+(x.n?'var(--ink)':'var(--ink-3)')+';">'+x.n+'</div>'
             +'<div style="font-size:11px;color:var(--ink-3);white-space:nowrap;">'+x.linhas+' linha(s) · '+fmtMoeda(Math.round(x.receita*100)/100)+'</div></td>';
         }).join('')+'</tr>';
     }).join('')+'</table>';
 
+  _metPed={todos:todos,grupoDe:grupoDe,grupos:GRUPOS,tipos:TIPOS_METRICA};
+  if(document.getElementById('modal-met-lista').classList.contains('open'))renderListaMetrica();
+
   // Por fila (agora)
-  const porFila=ETAPAS_BACKOFFICE.map(function(e){return{nome:e.nome,cor:e.cor,n:todos.filter(function(p){return p.status===e.id;}).length};});
+  const porFila=ETAPAS_BACKOFFICE.map(function(e){return{id:e.id,nome:e.nome,cor:e.cor,n:todos.filter(function(p){return p.status===e.id;}).length};});
   const maxFila=Math.max(1,Math.max.apply(null,porFila.map(function(f){return f.n;})));
   document.getElementById('met-ped-filas').innerHTML=porFila.map(function(f){
-    return '<div style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-bottom:3px;"><span>'+f.nome+'</span><span style="font-weight:500;color:var(--ink);">'+f.n+'</span></div><div class="funil-bar"><div class="funil-fill" style="width:'+Math.round(f.n/maxFila*100)+'%;background:'+f.cor+';"></div></div></div>';
+    return '<div class="met-clic"'+attrsLista({fila:f.id})+' style="margin-bottom:8px;"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);margin-bottom:3px;"><span>'+f.nome+'</span><span style="font-weight:500;color:var(--ink);">'+f.n+'</span></div><div class="funil-bar"><div class="funil-fill" style="width:'+Math.round(f.n/maxFila*100)+'%;background:'+f.cor+';"></div></div></div>';
   }).join('');
 
   // Por consultor (só quem vê todos os pedidos)
@@ -4595,7 +4661,11 @@ function renderMetricasPedidos(per){
     document.getElementById('met-ped-consultores').innerHTML=chaves.length
       ?'<div style="display:grid;grid-template-columns:1fr repeat(3,64px) 96px;gap:4px 8px;font-size:12px;align-items:center;">'
         +'<div></div><div style="color:var(--ink-3);text-align:right;" title="Aguardando assinatura">Assin.</div><div style="color:var(--ink-3);text-align:right;" title="Em andamento">Andam.</div><div style="color:var(--ink-3);text-align:right;">Ativos</div><div style="color:var(--ink-3);text-align:right;">Receita ativa</div>'
-        +chaves.map(function(k){const x=linhas[k];return '<div style="font-weight:500;">'+escHtml(k?rotuloConsultor(k):'Sem consultor')+'</div><div style="text-align:right;">'+x.assinatura+'</div><div style="text-align:right;">'+x.andamento+'</div><div style="text-align:right;">'+x.ativo+'</div><div style="text-align:right;">'+fmtMoeda(x.receita)+'</div>';}).join('')
+        +chaves.map(function(k){
+          const x=linhas[k];
+          const num=function(g){return '<div class="met-clic"'+attrsLista({grupo:g,cons:k||'__sem__'})+' style="text-align:right;">'+x[g]+'</div>';};
+          return '<div style="font-weight:500;">'+escHtml(k?rotuloConsultor(k):'Sem consultor')+'</div>'+num('assinatura')+num('andamento')+num('ativo')+'<div style="text-align:right;">'+fmtMoeda(x.receita)+'</div>';
+        }).join('')
         +'</div>'
       :'<div class="empty">Nenhum pedido.</div>';
   }
