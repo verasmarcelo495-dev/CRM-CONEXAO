@@ -168,6 +168,14 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
 .kanban-card-dark:hover,.kanban-card-dark:focus-within{border-color:var(--accent);}
 .kanban-card-dark:active{cursor:grabbing;}
 .kanban-card-dark.dragging{opacity:.4;}
+/* Cor do card pelo tipo do pedido: móvel verde, fibra azul, renovação amarelo */
+.kanban-card-dark.tp{background:var(--barra) left top/6px 100% no-repeat,linear-gradient(var(--tint),var(--tint)),var(--surface);padding-left:16px;}
+.tp-demais{--barra:linear-gradient(#22a55a,#22a55a);--tint:rgba(34,165,90,.12);}
+.tp-fibra{--barra:linear-gradient(#2563eb,#2563eb);--tint:rgba(37,99,235,.12);}
+.tp-renovacao{--barra:linear-gradient(#eab308,#eab308);--tint:rgba(234,179,8,.18);}
+.bo-legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--ink-3);margin:-.4rem 0 .75rem;}
+.bo-legenda span{display:inline-flex;align-items:center;gap:5px;}
+.bo-legenda i{width:10px;height:10px;border-radius:3px;display:inline-block;background:var(--barra);}
 .kanban-card-dark .kc-razao{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:2px;line-height:1.35;}
 .kanban-card-dark .kc-resp{font-size:12px;color:var(--ink-2);margin-bottom:8px;}
 .kanban-card-dark .kc-tags{display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
@@ -641,6 +649,9 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
           <button class="btn" onclick="abrirModalExportarPedidos()"><i class="ti ti-table-export"></i> Exportar planilha</button>
           <button class="btn btn-verde" id="bo-btn-novo" onclick="abrirModalBackoffice()"><i class="ti ti-plus"></i> Novo pedido</button>
         </div>
+      </div>
+      <div class="bo-legenda">
+        <span><i class="tp-demais"></i> Móvel (novo, portabilidade, aditivo)</span><span><i class="tp-fibra"></i> Fibra</span><span><i class="tp-renovacao"></i> Renovação / Renegociação</span><span>Duas cores: planos de tipos diferentes</span>
       </div>
       <div class="kanban-wrapper-dark" style="grid-template-columns:repeat(5,1fr);" id="backoffice-row1"></div>
       <div class="kanban-wrapper-dark" style="grid-template-columns:repeat(5,1fr);margin-top:10px;" id="backoffice-row2"></div>
@@ -2995,6 +3006,16 @@ async function reabrirPedidoBO(docId){
 }
 window.abrirCancelamentoBO=abrirCancelamentoBO;window.confirmarCancelamentoBO=confirmarCancelamentoBO;window.reabrirPedidoBO=reabrirPedidoBO;
 
+// Classe e estilo do card pela cor do(s) tipo(s) dos planos; pedido misto divide a faixa e fica sem fundo colorido.
+const CORES_TIPO_CARD={demais:'#22a55a',fibra:'#2563eb',renovacao:'#eab308'};
+function corCardPedido(p){
+  const presentes=((p.produtos&&p.produtos.length)?p.produtos:[{}]).map(tipoMetricaLinha);
+  const tipos=Object.keys(CORES_TIPO_CARD).filter(function(t){return presentes.indexOf(t)>=0;});
+  if(tipos.length===1)return{cls:' tp tp-'+tipos[0],estilo:''};
+  const passo=100/tipos.length;
+  const faixas=tipos.map(function(t,i){return CORES_TIPO_CARD[t]+' '+Math.round(i*passo)+'% '+Math.round((i+1)*passo)+'%';}).join(',');
+  return{cls:' tp',estilo:'--barra:linear-gradient(to bottom,'+faixas+');--tint:transparent;'};
+}
 function renderBackoffice(){
   let lista=getBackoffice();
   const buscaEl=document.getElementById('bo-busca');
@@ -3031,7 +3052,8 @@ function renderBackoffice(){
     const ps=lista.filter(function(p){return p.status===etapa.id;});
     const cards=ps.map(function(p){
       const tot=totaisProdutos(p);
-      return '<div class="kanban-card-dark" '+(podeMover?'draggable="true" ondragstart="onDragStartBo(event,\''+p._docId+'\')"':'')+' style="cursor:pointer;" onclick="abrirModalBackoffice(\''+p._docId+'\','+(!podeMover)+')">'
+      const cor=corCardPedido(p);
+      return '<div class="kanban-card-dark'+cor.cls+'" '+(podeMover?'draggable="true" ondragstart="onDragStartBo(event,\''+p._docId+'\')"':'')+' style="cursor:pointer;'+cor.estilo+'" onclick="abrirModalBackoffice(\''+p._docId+'\','+(!podeMover)+')">'
         +'<div class="kc-razao">'+(p.razao||'')+'</div>'
         +'<div class="kc-resp">'+(p.responsavel||'—')+'</div>'
         +'<div class="kc-tags">'
@@ -3064,7 +3086,8 @@ function renderBackoffice(){
   // Cancelado / Reprovado: último estado do fluxo
   const canc=lista.filter(function(p){return p.status==='cancelado';});
   const cardsCanc=canc.map(function(p){
-    return '<div class="kanban-card-dark" style="cursor:pointer;" onclick="abrirModalBackoffice(\''+p._docId+'\','+(!podeMover)+')">'
+    const cor=corCardPedido(p);
+    return '<div class="kanban-card-dark'+cor.cls+'" style="cursor:pointer;'+cor.estilo+'" onclick="abrirModalBackoffice(\''+p._docId+'\','+(!podeMover)+')">'
       +'<div class="kc-razao">'+escHtml(p.razao||'')+'</div><div class="kc-resp">'+escHtml(p.responsavel||'\u2014')+'</div>'
       +'<div class="kc-tags">'+numeroPedidoBO(p)
       +(p.motivoCancelamento?'<span class="kc-tag" style="background:var(--red-bg);color:var(--red-ink);" title="'+escHtml(p.motivoCancelamento)+'">'+escHtml(String(p.motivoCancelamento).split(' \u2013 ')[0].slice(0,30))+'</span>':'')
@@ -3119,7 +3142,8 @@ function renderBackoffice(){
       ativosEl.innerHTML='<div class="kanban-wrapper-dark" style="grid-template-columns:repeat(3,1fr);">'
         +ativosVisiveis.map(function(p){
           const tot=totaisProdutos(p);
-          return '<div class="kanban-card-dark" style="cursor:pointer;" onclick="abrirModalBackoffice(\''+p._docId+'\','+(!podeEditarAtivo)+')">'
+          const cor=corCardPedido(p);
+          return '<div class="kanban-card-dark'+cor.cls+'" style="cursor:pointer;'+cor.estilo+'" onclick="abrirModalBackoffice(\''+p._docId+'\','+(!podeEditarAtivo)+')">'
             +'<div class="kc-razao">'+(p.razao||'')+'</div>'
             +'<div class="kc-resp">'+(p.responsavel||'—')+'</div>'
             +'<div class="kc-tags">'
