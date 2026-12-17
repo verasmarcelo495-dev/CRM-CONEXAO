@@ -925,6 +925,7 @@ textarea{height:72px;padding:8px 12px;resize:vertical;line-height:1.5;}
       <div class="form-group"><label class="form-label">Razão social / Nome *</label><input type="text" id="bo-razao" placeholder="Ex: Silva Ltda"/></div>
       <div class="form-group"><label class="form-label">CNPJ ou CPF</label><input type="text" id="bo-cnpj" placeholder="CNPJ ou CPF" maxlength="18"/></div>
     </div>
+    <div class="aviso-dup" id="bo-dup" style="margin:-4px 0 12px;"></div>
     <div class="grid-3">
       <div class="form-group"><label class="form-label" for="bo-responsavel">Responsável (contato)</label><input type="text" id="bo-responsavel" placeholder="Nome do contato"/></div>
       <div class="form-group"><label class="form-label" for="bo-telefone">Telefone / WhatsApp</label><input type="tel" id="bo-telefone" placeholder="Ex: 61999990000"/></div>
@@ -2313,10 +2314,17 @@ function onDragStart(e,id){dragId=id;e.currentTarget.classList.add('dragging');e
 function onDragOver(e,etapaId){e.preventDefault();e.dataTransfer.dropEffect='move';document.querySelectorAll('.kanban-col-dark,.kanban-col').forEach(c=>c.classList.remove('drag-over'));const col=e.currentTarget.closest('.kanban-col-dark,.kanban-col');if(col)col.classList.add('drag-over');}
 function onDragLeave(e){e.currentTarget.classList.remove('drag-over');}
 document.addEventListener('dragend',function(){document.querySelectorAll('.dragging,.drag-over').forEach(function(el){el.classList.remove('dragging','drag-over');});});
+const _transferindo=new Set();
 async function transferirParaBackoffice(docId,checklistOverride){
+  if(_transferindo.has(docId))return;
+  _transferindo.add(docId);
+  try{await criarPedidoDaProposta(docId,checklistOverride);}finally{_transferindo.delete(docId);}
+}
+async function criarPedidoDaProposta(docId,checklistOverride){
   if(bloquearPerfilLeitura())return;
   const p=propostas.find(x=>x._docId===docId);
   if(!p||p.backofficeId)return; // idempotente: já transferido, não duplica
+  if(!(await confirmarPedidoRepetido(p.cnpj,p.razao))){showNotif('Envio cancelado. Nenhum pedido novo foi criado.',true);return;}
   const linhas=parseFloat(p.linhas)||0, receita=parseFloat(p.receita)||0;
   const valorUnit=linhas?Math.round((receita/linhas)*100)/100:receita;
   const tipoPedido=((checklistOverride||p.checklist||{}).tipo)||tipoPedidoDaProposta(p);
@@ -2927,6 +2935,45 @@ const MESES_NOMES_BO=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Jul
 function mesChaveBO(dataStr){if(!dataStr)return'';const d=new Date(dataStr+'T12:00');return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 function mesAtualChaveBO(){const h=new Date();return h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0');}
 
+// ===== Pedido repetido =====
+// Mesmo cliente (CNPJ/CPF; sem documento, a razão social) com pedido em andamento ou ativado neste mês.
+// Quem não tem acesso ao Backoffice só enxerga os próprios pedidos, então o aviso vale sobre esses.
+function pedidosRepetidos(cnpj,razao,ignorarId){
+  const doc=function(v){const d=String(v||'').replace(/\D/g,'');return(d.length===11||d.length===14)?d:'';};
+  const nome=function(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/\s+/g,' ').trim();};
+  const d=doc(cnpj),n=nome(razao),mes=mesAtualChaveBO();
+  if(!d&&n.length<3)return[];
+  return getBackoffice().filter(function(p){
+    if(p._docId===ignorarId||p.status==='cancelado')return false;
+    if(p.status==='ativo'&&mesChaveBO(p.dataAtivacao||dateStr(new Date(p.etapaDesde||p.atualizadoEm||0)))!==mes)return false;
+    const outro=doc(p.cnpj);
+    return(d&&outro)?d===outro:(n.length>=3&&nome(p.razao)===n);
+  });
+}
+function linhaPedidoRepetido(p){
+  const t=totaisProdutosBackoffice(p);
+  const situacao=p.status==='ativo'?'Ativado'+(p.dataAtivacao?' em '+p.dataAtivacao.split('-').reverse().join('/'):' neste mês'):'Em andamento: '+nomeEtapaBackoffice(p.status);
+  const tipos=Array.from(new Set((p.produtos||[]).map(function(pr){return pr.tipoVenda==='FIBRA'?'FIBRA':pr.tipoPedido;}).filter(Boolean))).join(', ');
+  return '<strong>'+escHtml(p.razao||'Sem nome')+'</strong> · '+escHtml([situacao,tipos,p.consultor?rotuloConsultor(p.consultor):'',t.qtd?t.qtd+' linha(s)':'',t.valor?fmtMoeda(t.valor):''].filter(Boolean).join(' · '));
+}
+// Pergunta antes de criar. Devolve true quando não há repetido ou a pessoa confirma.
+async function confirmarPedidoRepetido(cnpj,razao){
+  const lista=pedidosRepetidos(cnpj,razao);
+  if(!lista.length)return true;
+  const r=await confirmarAcao({titulo:'Este cliente já tem pedido',
+    html:'Já existe pedido em andamento ou concluído neste mês:<ul style="margin:8px 0 8px 18px;">'+lista.map(function(p){return '<li style="margin-bottom:4px;">'+linhaPedidoRepetido(p)+'</li>';}).join('')+'</ul>Deseja criar outro mesmo assim?',
+    botoes:[{id:'sim',rotulo:'Criar mesmo assim',classe:'btn-secundario'},{id:'nao',rotulo:'Não criar'}]});
+  return r==='sim';
+}
+function verificarPedidoRepetidoForm(){
+  const box=document.getElementById('bo-dup');if(!box)return;
+  const novo=!document.getElementById('bo-id').value;
+  const lista=novo?pedidosRepetidos(document.getElementById('bo-cnpj').value,document.getElementById('bo-razao').value):[];
+  box.style.display=lista.length?'block':'none';
+  box.innerHTML=lista.length?'<i class="ti ti-alert-triangle"></i> Este cliente já tem pedido:'+lista.map(function(p){
+    return '<div style="margin-top:4px;">'+linhaPedidoRepetido(p)+'<br><button class="btn-sm" type="button" data-id="'+escHtml(p._docId)+'" onclick="abrirModalBackoffice(this.dataset.id)">Abrir esse pedido</button></div>';
+  }).join(''):'';
+}
 function totaisProdutosBackoffice(p){
   let qtd=0,acessos=0,valor=0;
   (p.produtos||[]).forEach(function(pr){qtd+=qtdFaturavel(pr);acessos+=numQtd(pr.quantidade);valor+=receitaLinha(pr);});
@@ -3328,11 +3375,18 @@ function abrirModalBackoffice(docId,readOnly){
   if(p)montarAnexos('bo-anexos',{cnpj:p.cnpj,consultor:p.consultor,origem:'backoffice:'+docId,razao:p.razao});
   else{var boAx=document.getElementById('bo-anexos');if(boAx)boAx.innerHTML='';delete _anexosCtx['bo-anexos'];}
   document.getElementById('bo-checklist-wrap').style.display=docId?'':'none';
+  verificarPedidoRepetidoForm();
   document.getElementById('modal-backoffice').classList.add('open');
 }
 window.abrirModalBackoffice=abrirModalBackoffice;
 
+let _salvandoBo=false;
 async function salvarBackoffice(){
+  if(_salvandoBo)return;
+  _salvandoBo=true;
+  try{await gravarBackoffice();}finally{_salvandoBo=false;}
+}
+async function gravarBackoffice(){
   if(!podeMoverBackoffice())return;
   const docId=document.getElementById('bo-id').value;
   const existente=docId?backofficeLista.find(function(x){return x._docId===docId;}):null;
@@ -3373,6 +3427,7 @@ async function salvarBackoffice(){
     dados.etapaDesde=Date.now();
     dados.historico=novoHistoricoBackoffice(docId,'Moveu de "'+nomeEtapaBackoffice(existente.status)+'" para "'+nomeEtapaBackoffice(novaFila)+'" (pela edição do pedido)');
   }
+  if(!docId&&!(await confirmarPedidoRepetido(dados.cnpj,razao)))return;
   try{
     dados.idsPedido=await garantirIdsPedido(produtos,existente&&existente.idsPedido,(existente&&existente.criadoEm)||Date.now());
     dados.produtos=produtos;
@@ -4867,10 +4922,13 @@ function verificarCnpjDuplicado(){
   const box=document.getElementById('p-cnpj-dup');if(!box)return null;
   const docId=document.getElementById('p-id').value;
   const ex=acharDuplicadoCNPJ(document.getElementById('p-cnpj').value,docId);
-  if(!ex||_cnpjDupAceito){box.style.display='none';box.innerHTML='';return ex;}
+  const peds=docId?[]:pedidosRepetidos(document.getElementById('p-cnpj').value,document.getElementById('p-razao').value);
+  const avisoPedidos=peds.length?'<i class="ti ti-alert-triangle"></i> Este cliente já tem pedido:'+peds.map(function(p){return '<div style="margin-top:4px;">'+linhaPedidoRepetido(p)+'</div>';}).join(''):'';
+  if(!ex||_cnpjDupAceito){box.style.display=avisoPedidos?'block':'none';box.innerHTML=avisoPedidos;return ex;}
   const u=USERS[ex.consultor];
   box.innerHTML='Já existe proposta para este CNPJ/CPF: <strong>'+escHtml(ex.razao||'')+'</strong> · '+escHtml(infoEtapa(ex.etapa).nome)+' · '+escHtml(u?u.nome:(ex.consultor||'sem consultor'))+' · '+(ex.criadoEm?new Date(ex.criadoEm).toLocaleDateString('pt-BR'):'—')
-    +'<br><button class="btn-sm btn-azul" type="button" onclick="abrirPropostaExistente(\''+ex._docId+'\')">Abrir proposta existente</button><button class="btn-sm" type="button" onclick="aceitarCnpjDuplicado()">Criar mesmo assim</button>';
+    +'<br><button class="btn-sm btn-azul" type="button" onclick="abrirPropostaExistente(\''+ex._docId+'\')">Abrir proposta existente</button><button class="btn-sm" type="button" onclick="aceitarCnpjDuplicado()">Criar mesmo assim</button>'
+    +(avisoPedidos?'<div style="margin-top:8px;">'+avisoPedidos+'</div>':'');
   box.style.display='block';
   return ex;
 }
@@ -6767,6 +6825,10 @@ ligarBuscaCNPJ('p-cnpj',{razao:'p-razao',responsavel:'p-responsavel',telefone:'p
 
 ligarBuscaCNPJ('bo-cnpj',{razao:'bo-razao',responsavel:'bo-responsavel',telefone:'bo-telefone',cep:'bo-cep'});
 document.getElementById('bo-cep').addEventListener('input',function(){this.value=fmtCEP(this.value);});
+['bo-cnpj','bo-razao'].forEach(function(id){
+  const el=document.getElementById(id);
+  el.addEventListener('input',verificarPedidoRepetidoForm);el.addEventListener('blur',verificarPedidoRepetidoForm);
+});
 document.getElementById('bo-busca').addEventListener('input',function(){if(currentTab==='backoffice')renderBackoffice();});
 document.getElementById('bo-filtro-mes').addEventListener('change',function(){if(currentTab==='backoffice')renderBackoffice();});
 document.getElementById('gc-fast-chip').addEventListener('change',atualizarPreviewContrato);
